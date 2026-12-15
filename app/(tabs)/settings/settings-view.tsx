@@ -1,0 +1,100 @@
+'use client'
+
+import type { ReactNode } from 'react'
+
+import { BellIcon } from '@/components/icons'
+import { LanguageSwitch } from '@/components/language-switch'
+import { TimezoneSelect } from '@/components/timezone-select'
+import { Button, PageHeader, PageSkeleton } from '@/components/ui'
+import { useI18n, type MessageKey } from '@/lib/i18n'
+import {
+  requestNotificationPermission,
+  useNotificationPermission,
+  type PermissionState,
+} from '@/lib/notifications'
+import { updateProfile, useAppData, type AppData } from '@/lib/store/habit-store'
+
+export function SettingsView() {
+  const data = useAppData()
+  return data ? <SettingsContent data={data} /> : <PageSkeleton />
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-border bg-surface p-4 shadow-card">
+      <h2 className="mb-3 font-medium">{title}</h2>
+      <div className="space-y-3">{children}</div>
+    </section>
+  )
+}
+
+const PERMISSION_LABEL: Record<PermissionState, MessageKey> = {
+  default: 'settings.notifications.default',
+  granted: 'settings.notifications.granted',
+  denied: 'settings.notifications.denied',
+  unsupported: 'settings.notifications.unsupported',
+}
+
+const PERMISSION_STYLE: Record<PermissionState, string> = {
+  default: 'bg-surface-2 text-muted',
+  granted: 'bg-primary-soft text-primary-soft-fg',
+  denied: 'bg-danger-soft text-danger',
+  unsupported: 'bg-surface-2 text-muted',
+}
+
+function SettingsContent({ data }: { data: AppData }) {
+  const { t } = useI18n()
+  const permission = useNotificationPermission()
+
+  return (
+    <>
+      <PageHeader title={t('settings.title')} />
+
+      <div className="space-y-4">
+        <Card title={t('settings.language')}>
+          <LanguageSwitch />
+        </Card>
+
+        <Card title={t('settings.timezone')}>
+          <TimezoneSelect
+            value={data.profile.timezone}
+            onChange={(timezone) => updateProfile({ timezone })}
+          />
+        </Card>
+
+        <Card title={t('settings.notifications')}>
+          {permission && (
+            <>
+              <p
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${PERMISSION_STYLE[permission]}`}
+              >
+                <BellIcon className="size-4" />
+                {t(PERMISSION_LABEL[permission])}
+              </p>
+              {/* Never prompts again after a denial: the browser's own settings are the only way back. */}
+              {permission === 'denied' && (
+                <p className="text-sm text-danger">{t('settings.notifications.deniedHelp')}</p>
+              )}
+              <p className="text-sm text-muted">{t('reminder.openOnlyNote')}</p>
+              <Button
+                variant="secondary"
+                disabled={permission !== 'default'}
+                onClick={() => void requestNotificationPermission()}
+              >
+                {t('settings.notifications.enable')}
+              </Button>
+            </>
+          )}
+        </Card>
+
+        {/* A stub until auth exists; it is listed so the screen matches SPECS §8. */}
+        <Card title={t('settings.signOut')}>
+          <p className="text-sm text-muted">{t('settings.signOutSoon')}</p>
+          <Button variant="secondary" disabled>
+            {t('settings.signOut')}
+          </Button>
+        </Card>
+      </div>
+    </>
+  )
+}

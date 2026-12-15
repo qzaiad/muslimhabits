@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The course author's reference project; not part of this app.
+    "final-by-author/**",
   ]),
 ]);
 
