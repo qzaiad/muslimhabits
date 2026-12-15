@@ -1,0 +1,13 @@
+services:
+  web:
+    image: node:22
+    working_dir: /app
+    user: "${UID:-1000}:${GID:-1000}"
+    command: sh -c "npm install && npm run dev"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+    environment:
+      HOME: /tmp
+      WATCHPACK_POLLING: "true"
