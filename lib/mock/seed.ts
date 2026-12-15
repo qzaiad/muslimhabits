@@ -149,6 +149,7 @@ export function buildState(now: Date, timezone: string, scenario: Scenario): Hab
       presetSlug: spec.presetSlug,
       title: spec.title,
       daysOfWeek: spec.daysOfWeek,
+      earlierSchedules: [],
       reminderTime: spec.reminderTime,
       startDate,
       createdAt,

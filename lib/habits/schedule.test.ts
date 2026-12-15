@@ -7,6 +7,7 @@ import {
   completionRate30,
   currentStreak,
   daysForKind,
+  daysOn,
   isScheduledOn,
   longestStreak,
   sameDays,
@@ -17,6 +18,7 @@ import {
   weekdayOf,
   weekdaysFor,
   weekendFor,
+  withScheduleChange,
   type Span,
 } from './schedule.ts'
 
@@ -241,5 +243,122 @@ describe('validation', () => {
   test('rejects a malformed reminder time', () => {
     assert.equal(validateHabitInput({ ...ok, reminderTime: '7:30' }), 'reminder')
     assert.equal(validateHabitInput({ ...ok, reminderTime: '24:00' }), 'reminder')
+  })
+})
+
+describe('editing a schedule (SPECS §14: future due dates use the new schedule)', () => {
+  // Mon 2026-11-16 … Mon 2026-12-14, every Monday–Friday done. Today is Tuesday 2026-12-15.
+  const MON_FRI = [1, 2, 3, 4, 5]
+  const completedWeekdays = (from: string, to: string, days: readonly number[]) => {
+    const dates = new Set<string>()
+    for (let d = from; d <= to; d = addDays(d, 1)) if (days.includes(weekdayOf(d))) dates.add(d)
+    return dates
+  }
+
+  test('adding a day does not turn earlier occurrences into misses', () => {
+    const done = completedWeekdays('2026-11-16', '2026-12-14', MON_FRI) // 21 completions
+    const earlier = withScheduleChange([], {
+      startDate: '2026-11-16',
+      oldDays: MON_FRI,
+      newDays: [1, 2, 3, 4, 5, 6],
+      effectiveFrom: '2026-12-15',
+    })
+    const edited: Span = { daysOfWeek: [1, 2, 3, 4, 5, 6], earlierSchedules: earlier, startDate: '2026-11-16' }
+    assert.equal(currentStreak(edited, done, '2026-12-15'), 21)
+    assert.equal(longestStreak(edited, done, '2026-12-15'), 21)
+    assert.deepEqual(completionRate30(edited, done, '2026-12-15'), { done: 21, elapsed: 21, rate: 1 })
+
+    // Control: without the history the four earlier Saturdays would count as misses.
+    const retroactive: Span = { daysOfWeek: [1, 2, 3, 4, 5, 6], startDate: '2026-11-16' }
+    assert.equal(currentStreak(retroactive, done, '2026-12-15'), 1)
+  })
+
+  test('removing a day keeps the completions on it counting', () => {
+    // Friday-only: done on four Fridays, then moved to Monday–Thursday on Wednesday 2026-12-16.
+    const done = set('2026-11-20', '2026-11-27', '2026-12-04', '2026-12-11')
+    const earlier = withScheduleChange([], {
+      startDate: '2026-11-20',
+      oldDays: [5],
+      newDays: [1, 2, 3, 4],
+      effectiveFrom: '2026-12-16',
+    })
+    const edited: Span = { daysOfWeek: [1, 2, 3, 4], earlierSchedules: earlier, startDate: '2026-11-20' }
+    assert.equal(currentStreak(edited, done, '2026-12-16'), 4)
+    assert.equal(longestStreak(edited, done, '2026-12-16'), 4)
+
+    // Completing the first occurrence under the new schedule extends it.
+    assert.equal(currentStreak(edited, set(...done, '2026-12-16'), '2026-12-16'), 5)
+    // Missing one under the new schedule still resets it, once that day has ended.
+    assert.equal(currentStreak(edited, done, '2026-12-17'), 0)
+
+    // Control: judged retroactively, none of those Fridays count and Monday/Tuesday are misses.
+    const retroactive: Span = { daysOfWeek: [1, 2, 3, 4], startDate: '2026-11-20' }
+    assert.equal(currentStreak(retroactive, done, '2026-12-16'), 0)
+  })
+
+  test('daysOn returns the schedule that applied on each date', () => {
+    const habit = {
+      daysOfWeek: [1, 3],
+      earlierSchedules: [
+        { until: '2026-12-01', daysOfWeek: [5] },
+        { until: '2026-12-10', daysOfWeek: [0, 6] },
+      ],
+    }
+    assert.deepEqual(daysOn(habit, '2026-11-01'), [5])
+    assert.deepEqual(daysOn(habit, '2026-12-01'), [5]) // `until` is inclusive
+    assert.deepEqual(daysOn(habit, '2026-12-02'), [0, 6])
+    assert.deepEqual(daysOn(habit, '2026-12-10'), [0, 6])
+    assert.deepEqual(daysOn(habit, '2026-12-11'), [1, 3])
+    assert.equal(isScheduledOn(habit, '2026-12-13'), false) // Sunday, but that schedule ended on the 10th
+    assert.equal(isScheduledOn(habit, '2026-12-14'), true) // Monday, current schedule
+  })
+
+  test('a habit that was never edited behaves as before', () => {
+    assert.deepEqual(daysOn({ daysOfWeek: [2] }, '2026-12-01'), [2])
+    assert.deepEqual(daysOn({ daysOfWeek: [2], earlierSchedules: [] }, '2026-12-01'), [2])
+  })
+
+  describe('withScheduleChange', () => {
+    const base = { startDate: '2026-11-01', oldDays: [1, 3, 5], newDays: [2, 4], effectiveFrom: '2026-12-15' }
+
+    test('records the old days up to the day before the edit', () => {
+      assert.deepEqual(withScheduleChange([], base), [{ until: '2026-12-14', daysOfWeek: [1, 3, 5] }])
+    })
+
+    test('does nothing when the days are the same, however they are ordered', () => {
+      assert.deepEqual(withScheduleChange([], { ...base, newDays: [5, 3, 1] }), [])
+    })
+
+    test('does nothing when the habit did not exist on any earlier date', () => {
+      assert.deepEqual(withScheduleChange([], { ...base, startDate: '2026-12-15' }), [])
+    })
+
+    test('a second edit on the same day replaces the first result, not the history', () => {
+      const first = withScheduleChange([], base)
+      const second = withScheduleChange(first, { ...base, oldDays: [2, 4], newDays: [6] })
+      assert.deepEqual(second, first)
+    })
+
+    test('edits on different days build an ordered history', () => {
+      const first = withScheduleChange([], base)
+      const second = withScheduleChange(first, { ...base, oldDays: [2, 4], newDays: [6], effectiveFrom: '2026-12-20' })
+      assert.deepEqual(second, [
+        { until: '2026-12-14', daysOfWeek: [1, 3, 5] },
+        { until: '2026-12-19', daysOfWeek: [2, 4] },
+      ])
+    })
+
+    test('an edit that lands on an earlier date (timezone moved west) keeps the order valid', () => {
+      const first = withScheduleChange([], base) // until 2026-12-14
+      const second = withScheduleChange(first, { ...base, oldDays: [2, 4], newDays: [6], effectiveFrom: '2026-12-14' })
+      assert.deepEqual(second, first)
+    })
+
+    test('stores the old days sorted and de-duplicated, and does not mutate its input', () => {
+      const earlier = [{ until: '2026-11-10', daysOfWeek: [0] }]
+      const next = withScheduleChange(earlier, { ...base, oldDays: [5, 1, 3, 1] })
+      assert.deepEqual(next.at(-1), { until: '2026-12-14', daysOfWeek: [1, 3, 5] })
+      assert.equal(earlier.length, 1)
+    })
   })
 })

@@ -14,7 +14,8 @@ import { LOCALE_KEY } from './constants'
  */
 const listeners = new Set<() => void>()
 
-function read(): Locale {
+/** The locale saved in this browser. Browser-only: never call it during render. */
+export function readStoredLocale(): Locale {
   try {
     return localStorage.getItem(LOCALE_KEY) === 'ar' ? 'ar' : 'en'
   } catch {
@@ -22,7 +23,7 @@ function read(): Locale {
   }
 }
 
-function subscribe(onChange: () => void) {
+export function subscribeLocale(onChange: () => void) {
   listeners.add(onChange)
   window.addEventListener('storage', onChange)
   return () => {
@@ -53,5 +54,5 @@ export function setLocale(locale: Locale) {
 }
 
 export function useLocale(): Locale {
-  return useSyncExternalStore(subscribe, read, () => 'en')
+  return useSyncExternalStore(subscribeLocale, readStoredLocale, () => 'en')
 }

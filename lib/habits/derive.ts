@@ -24,6 +24,7 @@ export function indexCompletions(completions: readonly Completion[]): Map<string
 export function spanOf(habit: Habit, timeZone: string): Span {
   return {
     daysOfWeek: habit.daysOfWeek,
+    earlierSchedules: habit.earlierSchedules,
     startDate: habit.startDate,
     archivedOn: habit.archivedAt ? todayIn(timeZone, new Date(habit.archivedAt)) : null,
   }

@@ -14,9 +14,21 @@ export type ISODate = string
 export const EVERY_DAY: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6]
 export const TITLE_MAX = 80
 
+/** A weekday schedule that applied up to and including `until`, before a later edit replaced it. */
+export type EarlierSchedule = {
+  until: ISODate
+  daysOfWeek: readonly number[]
+}
+
 /** What the streak and rate math needs to know about a habit. */
 export type Span = {
+  /** The schedule in force now (and, if it was never edited, since `startDate`). */
   daysOfWeek: readonly number[]
+  /**
+   * Schedules the habit had before it was edited, oldest first, each valid up to and including
+   * its `until` date. Absent or empty when the days were never changed.
+   */
+  earlierSchedules?: readonly EarlierSchedule[]
   startDate: ISODate
   /** Local date the habit was archived on; null while active. */
   archivedOn?: ISODate | null
@@ -99,8 +111,51 @@ export function daysForKind(kind: Exclude<ScheduleKind, 'custom'>, locale: Local
 
 // ── Occurrences ────────────────────────────────────────────────────────────
 
-export function isScheduledOn(habit: Pick<Span, 'daysOfWeek'>, date: ISODate): boolean {
-  return habit.daysOfWeek.includes(weekdayOf(date))
+/** The weekdays that applied on `date`: an earlier schedule while it was in force, otherwise the current one. */
+export function daysOn(habit: Pick<Span, 'daysOfWeek' | 'earlierSchedules'>, date: ISODate): readonly number[] {
+  for (const earlier of habit.earlierSchedules ?? []) {
+    if (date <= earlier.until) return earlier.daysOfWeek
+  }
+  return habit.daysOfWeek
+}
+
+export function isScheduledOn(habit: Pick<Span, 'daysOfWeek' | 'earlierSchedules'>, date: ISODate): boolean {
+  return daysOn(habit, date).includes(weekdayOf(date))
+}
+
+/**
+ * The earlier-schedule list after a habit's weekdays are edited on `effectiveFrom` (the local
+ * date of the edit). The old days stay in force for every date before it, so editing a schedule
+ * never rewrites streaks or rates already earned (SPECS §14: "future due dates use the new
+ * schedule"); `effectiveFrom` itself follows the new schedule, so a day removed from an
+ * incomplete habit disappears from Today straight away (§7.6).
+ *
+ * A completion on `effectiveFrom` under a day the new schedule drops stays in history, but that
+ * date is no longer a scheduled occurrence, so it neither extends nor breaks a streak.
+ */
+export function withScheduleChange(
+  earlier: readonly EarlierSchedule[],
+  change: {
+    startDate: ISODate
+    oldDays: readonly number[]
+    newDays: readonly number[]
+    effectiveFrom: ISODate
+  },
+): EarlierSchedule[] {
+  const { startDate, oldDays, newDays, effectiveFrom } = change
+  const until = addDays(effectiveFrom, -1)
+  const lastUntil = earlier.length ? earlier[earlier.length - 1].until : null
+  if (
+    sameDays(oldDays, newDays) ||
+    // Nothing to preserve: the habit didn't exist yet on any date the old days applied to.
+    until < startDate ||
+    // A second edit on the same day (or after a timezone move west) only replaces the result of
+    // the first: what came before is already recorded.
+    (lastUntil !== null && until <= lastUntil)
+  ) {
+    return [...earlier]
+  }
+  return [...earlier, { until, daysOfWeek: normalizeDays(oldDays) }]
 }
 
 /** The last date that counts for a habit: its archive date, otherwise today. */
@@ -115,8 +170,8 @@ function lastDay(span: Span, today: ISODate): ISODate {
  * Unscheduled days are skipped, and the last day itself never breaks a streak
  * while it is incomplete (it hasn't ended yet).
  *
- * Note: there is no schedule history, so the *current* schedule is applied to
- * all of the past. Editing a schedule can therefore shift old streaks (known v1 limit).
+ * Each past date is judged under the schedule that applied on it (`earlierSchedules`),
+ * so editing the weekdays later does not change streaks already earned.
  */
 export function currentStreak(span: Span, completed: ReadonlySet<ISODate>, today: ISODate): number {
   const end = lastDay(span, today)

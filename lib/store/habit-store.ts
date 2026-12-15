@@ -5,6 +5,7 @@ import {
   normalizeDays,
   todayIn,
   validateHabitInput,
+  withScheduleChange,
   type HabitInputError,
 } from '@/lib/habits/schedule'
 import type { Completion, Habit, HabitInput, HabitsState, ISODate, Profile } from '@/lib/habits/types'
@@ -150,6 +151,7 @@ function buildHabit(input: HabitInput, profile: Profile, now: Date): Habit {
   return {
     id: newId(),
     ...clean(input),
+    earlierSchedules: [],
     // Written once, from the profile timezone, never recomputed (SPECS §10.3).
     startDate: todayIn(profile.timezone, now),
     createdAt: stamp,
@@ -173,8 +175,21 @@ export function updateHabit(id: string, input: HabitInput): HabitResult {
   const state = current()
   const existing = state.habits.find((h) => h.id === id)
   if (!existing) return { ok: false, error: 'not_found' }
-  // Completions are untouched: history is immutable (SPECS §7.6).
-  const habit: Habit = { ...existing, ...clean(input), updatedAt: new Date().toISOString() }
+  // Completions are untouched: history is immutable (SPECS §7.6). New weekdays apply from today
+  // on; the old ones keep judging every earlier date, so earned streaks and rates don't move.
+  const now = new Date()
+  const edited = clean(input)
+  const habit: Habit = {
+    ...existing,
+    ...edited,
+    earlierSchedules: withScheduleChange(existing.earlierSchedules, {
+      startDate: existing.startDate,
+      oldDays: existing.daysOfWeek,
+      newDays: edited.daysOfWeek,
+      effectiveFrom: todayIn(state.profile.timezone, now),
+    }),
+    updatedAt: now.toISOString(),
+  }
   commit({ ...state, habits: state.habits.map((h) => (h.id === id ? habit : h)) })
   return { ok: true, habit }
 }

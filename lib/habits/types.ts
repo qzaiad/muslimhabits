@@ -1,6 +1,6 @@
-import type { ISODate, Locale, Weekday } from './schedule'
+import type { EarlierSchedule, ISODate, Locale, Weekday } from './schedule'
 
-export type { ISODate, Locale, Weekday }
+export type { EarlierSchedule, ISODate, Locale, Weekday }
 
 /** A user-owned habit (SPECS §10.3, camelCased). */
 export type Habit = {
@@ -9,7 +9,13 @@ export type Habit = {
   presetSlug: string | null
   /** Stored, never resolved: shown exactly as saved in both locales (§7.6). */
   title: string
+  /** The schedule in force now. */
   daysOfWeek: Weekday[]
+  /**
+   * What the schedule was before each edit, oldest first (see `withScheduleChange`). Keeps old
+   * streaks and rates stable when the weekdays change. Empty if they never did.
+   */
+  earlierSchedules: EarlierSchedule[]
   /** `HH:mm`, or null when there is no reminder. */
   reminderTime: string | null
   /** Local date the habit was created on. Written once, never recomputed. */
