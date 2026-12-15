@@ -968,7 +968,7 @@ Three columns from the earlier draft are gone: `reminder_enabled` (a null `remin
 habit_completions
 -----------------
 id uuid primary key default gen_random_uuid()
-user_id uuid not null references auth.users(id)
+user_id uuid not null references auth.users(id) on delete cascade
 habit_id uuid not null references user_habits(id)
 occurrence_date date not null
 completed_at timestamptz not null default now()
@@ -981,7 +981,7 @@ Unique constraint:
 unique (habit_id, occurrence_date)
 ```
 
-Completion rows are immutable.
+Completion rows are immutable. Deleting the account removes them. `habit_id` has no cascade, so a habit with completions cannot be deleted on its own.
 
 The `occurrence_date` is the user’s local date at completion time, not the database server’s UTC date.
 
