@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { Button, PageHeader, fieldClass } from '@/components/ui'
 import { signIn, signUp } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
 
 const PASSWORD_MIN = 6
 
@@ -13,7 +14,7 @@ export function AuthForm({ mode }: { mode: 'signIn' | 'signUp' }) {
   const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useNotice<MessageKey>()
   const [pending, setPending] = useState(false)
   const ids = { email: useId(), password: useId(), hint: useId() }
   const registering = mode === 'signUp'

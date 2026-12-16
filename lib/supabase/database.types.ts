@@ -143,6 +143,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_onboarding: {
+        Args: { p_habits: Json; p_locale: string; p_timezone: string }
+        Returns: undefined
+      }
+      server_now: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never

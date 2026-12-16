@@ -8,6 +8,7 @@ import {
   currentStreak,
   daysForKind,
   daysOn,
+  dueOn,
   isScheduledOn,
   longestStreak,
   sameDays,
@@ -216,6 +217,36 @@ describe('ordering', () => {
     assert.deepEqual(
       items.sort(compareForToday).map((i) => i.id),
       ['early-older', 'early', 'late', 'none-old', 'none-new'],
+    )
+  })
+})
+
+describe('due today', () => {
+  const habit = (id: string, extra: object = {}) => ({
+    id,
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    startDate: '2026-12-01',
+    archivedAt: null,
+    reminderTime: null,
+    createdAt: '2026-12-01',
+    ...extra,
+  })
+  const due = (...habits: ReturnType<typeof habit>[]) => dueOn(habits, '2026-12-16').map((h) => h.id)
+
+  test('an archived habit stops occurring', () => {
+    assert.deepEqual(due(habit('a'), habit('gone', { archivedAt: '2026-12-10T00:00:00.000Z' })), ['a'])
+  })
+
+  test('leaves out unscheduled and not-yet-started habits, and orders the rest', () => {
+    assert.deepEqual(
+      due(
+        habit('later', { createdAt: '2026-12-02' }),
+        habit('friday', { daysOfWeek: [5] }),
+        habit('future', { startDate: '2026-12-17' }),
+        habit('reminded', { reminderTime: '07:00' }),
+        habit('older'),
+      ),
+      ['reminded', 'older', 'later'],
     )
   })
 })

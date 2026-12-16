@@ -7,9 +7,10 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ChevronDownIcon, PlusIcon } from '@/components/icons'
 import { ActiveHabitRow, ArchivedHabitRow } from '@/components/habit-row'
 import { PageHeader, PageSkeleton, buttonClass } from '@/components/ui'
-import { habitStats, indexCompletions, spanOf } from '@/lib/habits/derive'
+import { indexCompletions, rateFor, spanOf } from '@/lib/habits/derive'
 import type { Habit } from '@/lib/habits/types'
 import { useI18n } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
 import { archiveHabit, restoreHabit, useAppData, type AppData } from '@/lib/store/habit-store'
 
 export function HabitsView() {
@@ -21,12 +22,16 @@ function HabitsContent({ data }: { data: AppData }) {
   const { habits, completions, profile, today } = data
   const { t } = useI18n()
   const [pendingArchive, setPendingArchive] = useState<Habit | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useNotice<boolean>()
 
   const byHabit = useMemo(() => indexCompletions(completions), [completions])
   const active = useMemo(
     () => habits.filter((h) => !h.archivedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [habits],
+  )
+  const rates = useMemo(
+    () => new Map(active.map((h) => [h.id, rateFor(h, byHabit, today, profile.timezone)])),
+    [active, byHabit, today, profile.timezone],
   )
   const archived = useMemo(
     () => habits.filter((h) => h.archivedAt).sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? '')),
@@ -67,7 +72,7 @@ function HabitsContent({ data }: { data: AppData }) {
             <ActiveHabitRow
               key={habit.id}
               habit={habit}
-              rate={habitStats(habit, byHabit, today, profile.timezone).rate}
+              rate={rates.get(habit.id)!}
               onArchive={setPendingArchive}
             />
           ))}

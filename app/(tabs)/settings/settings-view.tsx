@@ -7,6 +7,7 @@ import { LanguageSwitch } from '@/components/language-switch'
 import { TimezoneSelect } from '@/components/timezone-select'
 import { Button, PageHeader, PageSkeleton } from '@/components/ui'
 import { useI18n, type MessageKey } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
 import {
   requestNotificationPermission,
   useNotificationPermission,
@@ -45,7 +46,7 @@ const PERMISSION_STYLE: Record<PermissionState, string> = {
 function SettingsContent({ data }: { data: AppData }) {
   const { t } = useI18n()
   const permission = useNotificationPermission()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useNotice<boolean>()
   const [signingOut, setSigningOut] = useState(false)
 
   async function save(patch: Parameters<typeof updateProfile>[0]) {

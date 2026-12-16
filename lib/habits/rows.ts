@@ -4,6 +4,19 @@ import type { Json, Tables } from '@/lib/supabase/database.types'
 
 import type { Completion, EarlierSchedule, Habit, Profile, Weekday } from './types'
 
+/**
+ * A zone the browser can't format would crash every screen, and the database accepts such
+ * names (`posix/Asia/Riyadh`). Show those in UTC; Settings can then replace them.
+ */
+function usableTimezone(timeZone: string): string {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone })
+    return timeZone
+  } catch {
+    return 'UTC'
+  }
+}
+
 /** Postgres `time` arrives as `HH:MM:SS`; the app works in `HH:mm`. */
 function toReminderTime(time: string | null): string | null {
   return time === null ? null : time.slice(0, 5)
@@ -40,7 +53,7 @@ export function toHabit(row: Tables<'user_habits'>): Habit {
   }
 }
 
-export function toCompletion(row: Tables<'habit_completions'>): Completion {
+export function toCompletion(row: Omit<Tables<'habit_completions'>, 'user_id'>): Completion {
   return {
     id: row.id,
     habitId: row.habit_id,
@@ -55,7 +68,17 @@ export function toProfile(
 ): Profile {
   return {
     locale: row.locale === 'ar' ? 'ar' : 'en',
-    timezone: row.timezone,
+    timezone: usableTimezone(row.timezone),
     onboardingCompleted: row.onboarding_completed,
   }
+}
+
+/**
+ * `fresh` folded into `known`. Completions never change, so a known id needs no update.
+ * Returns `known` itself when there is nothing new, so memoised results stay valid.
+ */
+export function addCompletions(known: Completion[], fresh: Completion[]): Completion[] {
+  const ids = new Set(known.map((c) => c.id))
+  const added = fresh.filter((c) => !ids.has(c.id))
+  return added.length === 0 ? known : [...known, ...added]
 }

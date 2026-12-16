@@ -10,6 +10,7 @@ import { TimezoneSelect } from '@/components/timezone-select'
 import { Button, PageSkeleton } from '@/components/ui'
 import { PRESETS, presetTitle } from '@/lib/habits/presets'
 import { useI18n } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
 import { finishOnboarding, useAppData, useHabits, type AppData } from '@/lib/store/habit-store'
 import { browserTimezone } from '@/lib/timezone'
 
@@ -32,7 +33,7 @@ function OnboardingContent({ data }: { data: AppData }) {
   // The detected timezone is preselected (SPECS §7.2). This only mounts in the browser.
   const [timezone, setTimezone] = useState(browserTimezone)
   const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useNotice<boolean>()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
 
   // Onboarding is shown once (SPECS §15). Finishing it flips this flag too, which is what

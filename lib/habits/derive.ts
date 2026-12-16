@@ -30,6 +30,27 @@ export function spanOf(habit: Habit, timeZone: string): Span {
   }
 }
 
+// Screens that show one number ask for just that one: the longest streak walks the whole
+// history, which is years of days (SPECS §13).
+
+export function streakFor(
+  habit: Habit,
+  byHabit: Map<string, Set<ISODate>>,
+  today: ISODate,
+  timeZone: string,
+): number {
+  return currentStreak(spanOf(habit, timeZone), byHabit.get(habit.id) ?? NONE, today)
+}
+
+export function rateFor(
+  habit: Habit,
+  byHabit: Map<string, Set<ISODate>>,
+  today: ISODate,
+  timeZone: string,
+): CompletionRate {
+  return completionRate30(spanOf(habit, timeZone), byHabit.get(habit.id) ?? NONE, today)
+}
+
 export type HabitStats = { current: number; longest: number; rate: CompletionRate }
 
 export function habitStats(

@@ -11,6 +11,7 @@ import { PRESETS, presetTitle, type Preset } from '@/lib/habits/presets'
 import { EVERY_DAY, isScheduledOn } from '@/lib/habits/schedule'
 import type { HabitInput } from '@/lib/habits/types'
 import { useI18n } from '@/lib/i18n'
+import { useOnScreen } from '@/lib/route-state'
 import { createHabit, useAppData, type AppData } from '@/lib/store/habit-store'
 
 export function NewHabitView() {
@@ -25,6 +26,7 @@ function NewHabitContent({ data }: { data: AppData }) {
   const { t, locale } = useI18n()
   const router = useRouter()
   const [step, setStep] = useState<Step>(null)
+  const onScreen = useOnScreen()
 
   async function save(input: HabitInput) {
     const result = await createHabit(input)
@@ -32,7 +34,8 @@ function NewHabitContent({ data }: { data: AppData }) {
     // This route stays mounted (hidden) after navigating away, so reset it here
     // or "Add habit" would reopen on the previous form.
     setStep(null)
-    router.push(isScheduledOn(result.habit, data.today) ? '/today' : '/habits')
+    // After a slow save the user may have moved on; don't pull them back.
+    if (onScreen.current) router.push(isScheduledOn(result.habit, data.today) ? '/today' : '/habits')
     return true
   }
 

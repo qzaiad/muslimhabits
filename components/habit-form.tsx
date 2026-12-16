@@ -1,12 +1,15 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useState, type ReactNode } from 'react'
 
 import { SchedulePicker } from '@/components/schedule-picker'
 import { Button, Switch, fieldClass } from '@/components/ui'
 import { TITLE_MAX, type Weekday } from '@/lib/habits/schedule'
 import type { HabitInput } from '@/lib/habits/types'
 import { useI18n, type MessageKey } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
+
+type Fields = { title: string; days: Weekday[]; reminderOn: boolean; reminderTime: string }
 
 function Section({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
@@ -44,6 +47,7 @@ export function HabitForm({
   onSubmit,
   onCancel,
   extraActions,
+  discardOnLeave = false,
 }: {
   initial: HabitInput
   submitLabel: string
@@ -51,15 +55,33 @@ export function HabitForm({
   onSubmit: (input: HabitInput) => Promise<boolean>
   onCancel: () => void
   extraActions?: ReactNode
+  /** Drop unsaved changes when the route is left, as Cancel on an edit should. */
+  discardOnLeave?: boolean
 }) {
   const { t } = useI18n()
-  const [title, setTitle] = useState(initial.title)
-  const [days, setDays] = useState<Weekday[]>(initial.daysOfWeek)
-  const [reminderOn, setReminderOn] = useState(initial.reminderTime !== null)
-  const [reminderTime, setReminderTime] = useState(initial.reminderTime ?? '')
+  // Null until the user changes something, so an untouched form follows `initial` when the
+  // habit changes elsewhere, and a draft survives archive, restore and refetches.
+  const [draft, setDraft] = useState<Fields | null>(null)
+  const fields: Fields = draft ?? {
+    title: initial.title,
+    days: initial.daysOfWeek,
+    reminderOn: initial.reminderTime !== null,
+    reminderTime: initial.reminderTime ?? '',
+  }
+  const { title, days, reminderOn, reminderTime } = fields
+  const change = (next: Partial<Fields>) => setDraft({ ...fields, ...next })
   const [attempted, setAttempted] = useState(false)
   const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useNotice<boolean>()
+
+  // Next only hides a page you leave, so an abandoned draft has to be cleared by hand.
+  useLayoutEffect(() => {
+    if (!discardOnLeave) return
+    return () => {
+      setDraft(null)
+      setAttempted(false)
+    }
+  }, [discardOnLeave])
 
   const ids = { title: useId(), titleError: useId(), daysError: useId(), time: useId(), timeError: useId() }
 
@@ -98,7 +120,7 @@ export function HabitForm({
           dir="auto"
           value={title}
           maxLength={TITLE_MAX}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => change({ title: e.target.value })}
           aria-invalid={show('title') !== null}
           aria-describedby={show('title') ? ids.titleError : undefined}
           className={fieldClass}
@@ -107,14 +129,14 @@ export function HabitForm({
       </Section>
 
       <Section label={t('form.repeat')}>
-        <SchedulePicker days={days} onChange={setDays} describedBy={show('days') ? ids.daysError : undefined} />
+        <SchedulePicker days={days} onChange={(next) => change({ days: next })} describedBy={show('days') ? ids.daysError : undefined} />
         <FieldError id={ids.daysError} message={show('days')} />
       </Section>
 
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium">{t('form.reminder')}</span>
-          <Switch checked={reminderOn} onChange={setReminderOn} label={t('form.reminderToggle')} />
+          <Switch checked={reminderOn} onChange={(next) => change({ reminderOn: next })} label={t('form.reminderToggle')} />
         </div>
         {reminderOn && (
           <>
@@ -126,7 +148,7 @@ export function HabitForm({
                 id={ids.time}
                 type="time"
                 value={reminderTime}
-                onChange={(e) => setReminderTime(e.target.value)}
+                onChange={(e) => change({ reminderTime: e.target.value })}
                 aria-invalid={show('reminder') !== null}
                 aria-describedby={show('reminder') ? ids.timeError : undefined}
                 className={`${fieldClass} sm:max-w-48`}

@@ -296,7 +296,7 @@ Not supported:
 
 Email verification is not required in v1. Password reset already proves ownership of the address when it matters, and requiring verification puts a step outside the interface between sign-up and the Today screen.
 
-A profile row is created by a trigger on `auth.users` insert, with `timezone` defaulting to `UTC` until onboarding saves the real value. The client never creates it.
+A profile row is created by a trigger on `auth.users` insert. It takes the timezone and language that sign-up sends, falling back to `UTC` and `en`. The client never creates it.
 
 Unauthenticated users may only access authentication pages.
 
@@ -902,7 +902,7 @@ Constraints:
 * `locale` must be `en` or `ar`.
 * `timezone` must contain a valid IANA timezone identifier, validated against `pg_timezone_names`.
 
-The row is inserted by a trigger on `auth.users`, so it always exists before the first authenticated request. `timezone` defaults to `UTC` for the window between registration and onboarding; onboarding overwrites it.
+The row is inserted by a trigger on `auth.users`, so it always exists before the first authenticated request. The trigger takes `timezone` and `locale` from the sign-up metadata, falling back to `UTC` and `en` when they are missing or invalid; onboarding overwrites them.
 
 ---
 

@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { toCompletion, toHabit, toProfile } from '@/lib/habits/rows'
+import { addCompletions, toCompletion, toHabit, toProfile } from '@/lib/habits/rows'
 import { normalizeDays, todayIn, validateHabitInput, type HabitInputError } from '@/lib/habits/schedule'
 import type { Completion, Habit, HabitInput, HabitsState, ISODate, Locale, Profile } from '@/lib/habits/types'
 import { setLocale } from '@/lib/i18n/locale'
@@ -13,7 +13,8 @@ import type { Tables } from '@/lib/supabase/database.types'
  *   • the server snapshot is `loading`, so prerendering never touches the session,
  *     the clock or the browser timezone (required by `cacheComponents`);
  *   • the first subscriber starts the load, and it refetches when the window regains
- *     focus. That is the whole cross-session synchronisation (SPECS §7.3);
+ *     focus. That is the whole cross-session synchronisation (SPECS §7.3). Completions
+ *     never change, so a refetch only asks for the newer ones;
  *   • signing in, out or as someone else is a full page load, which drops this state.
  *
  * Row Level Security decides which rows come back. Completions are written only by
@@ -26,6 +27,9 @@ export type ReadyHabits = Extract<HabitsView, { status: 'ready' }>
 const LOADING: HabitsView = { status: 'loading' }
 /** The Data API returns at most this many rows a request, and years of history is more. */
 const PAGE_SIZE = 1000
+const COMPLETION_COLUMNS = 'id, habit_id, occurrence_date, completed_at, timezone_at_completion'
+/** How far behind the newest known completion a refetch looks, for writes that committed late. */
+const OVERLAP_MS = 5 * 60_000
 
 const listeners = new Set<() => void>()
 let view: HabitsView = LOADING
@@ -36,6 +40,8 @@ let version = 0
 let inFlight: Promise<void> | null = null
 let started = false
 let signingOut = false
+/** Server time minus browser time, so a wrong clock doesn't change what "today" is. */
+let clockOffset = 0
 
 function show(next: HabitsView) {
   view = next
@@ -62,29 +68,43 @@ function upsert<T extends { id: string }>(items: T[], item: T): T[] {
 
 // ── Loading ────────────────────────────────────────────────────────────────
 
-async function fetchCompletions(uid: string): Promise<Completion[]> {
-  const supabase = createClient()
-  const rows: Tables<'habit_completions'>[] = []
-  for (;;) {
-    const { data, count, error } = await supabase
-      .from('habit_completions')
-      .select('*', { count: 'exact' })
-      .eq('user_id', uid)
-      .order('completed_at')
-      .order('id')
-      .range(rows.length, rows.length + PAGE_SIZE - 1)
-    if (error) throw error
-    rows.push(...data)
-    if (data.length === 0 || rows.length >= (count ?? 0)) return rows.map(toCompletion)
+async function fetchCompletions(uid: string, known: Completion[]): Promise<Completion[]> {
+  const latest = known.reduce((max, c) => (c.completedAt > max ? c.completedAt : max), '')
+  const since = latest ? new Date(Date.parse(latest) - OVERLAP_MS).toISOString() : null
+
+  async function page(from: number, size: number, count?: 'exact') {
+    let query = createClient().from('habit_completions').select(COMPLETION_COLUMNS, { count }).eq('user_id', uid)
+    if (since) query = query.gte('completed_at', since)
+    const result = await query.order('completed_at').order('id').range(from, from + size - 1)
+    if (result.error) throw result.error
+    return { rows: result.data, total: result.count ?? 0 }
   }
+
+  const first = await page(0, PAGE_SIZE, 'exact')
+  // The other pages are requested together. The first one's length is the real page size,
+  // as a project can be set to return fewer rows than asked for.
+  const size = first.rows.length
+  const others: ReturnType<typeof page>[] = []
+  for (let from = size; size > 0 && from < first.total; from += size) others.push(page(from, size))
+  const rows = [first, ...(await Promise.all(others))].flatMap((result) => result.rows)
+  return addCompletions(known, rows.map(toCompletion))
+}
+
+async function measureClock(): Promise<void> {
+  const sent = Date.now()
+  const { data, error } = await createClient().rpc('server_now')
+  // Keep the last measurement if this one fails. The midpoint cancels out the latency.
+  if (!error) clockOffset = Date.parse(data) - (sent + Date.now()) / 2
 }
 
 async function fetchState(uid: string): Promise<HabitsState> {
   const supabase = createClient()
+  const known = view.status === 'ready' ? view.completions : []
   const [profile, habits, completions] = await Promise.all([
     supabase.from('profiles').select('locale, timezone, onboarding_completed').eq('user_id', uid).single(),
     supabase.from('user_habits').select('*').eq('user_id', uid).order('created_at').order('id'),
-    fetchCompletions(uid),
+    fetchCompletions(uid, known),
+    measureClock(),
   ])
   if (profile.error) throw profile.error
   if (habits.error) throw habits.error
@@ -121,7 +141,8 @@ async function load() {
   }
 }
 
-function refresh(): Promise<void> {
+/** Fetches, unless a fetch is already under way. */
+export function refresh(): Promise<void> {
   inFlight ??= load().finally(() => {
     inFlight = null
   })
@@ -135,9 +156,9 @@ function reload(): Promise<void> {
 }
 
 /** After a failed first load. */
-export function retryLoad() {
+export function retryLoad(): Promise<void> {
   show(LOADING)
-  void reload()
+  return reload()
 }
 
 function start() {
@@ -166,8 +187,13 @@ function subscribe(onChange: () => void) {
   }
 }
 
+/** What is on screen now. */
+export function getHabitsView(): HabitsView {
+  return view
+}
+
 export function useHabits(): HabitsView {
-  return useSyncExternalStore(subscribe, () => view, () => LOADING)
+  return useSyncExternalStore(subscribe, getHabitsView, () => LOADING)
 }
 
 function subscribeClock(onChange: () => void) {
@@ -185,13 +211,14 @@ function subscribeClock(onChange: () => void) {
   }
 }
 
-function readToday(): ISODate | null {
-  return view.status === 'ready' ? todayIn(view.profile.timezone, new Date()) : null
+/** The user's current local date: their timezone, the server's clock. For display only. */
+export function getToday(): ISODate | null {
+  return view.status === 'ready' ? todayIn(view.profile.timezone, new Date(Date.now() + clockOffset)) : null
 }
 
-/** The user's current local date, for display. Null until the profile has loaded. */
+/** `getToday`, kept current. Null until the profile has loaded. */
 export function useToday(): ISODate | null {
-  return useSyncExternalStore(subscribeClock, readToday, () => null)
+  return useSyncExternalStore(subscribeClock, getToday, () => null)
 }
 
 export type AppData = ReadyHabits & { today: ISODate }
@@ -232,7 +259,9 @@ export async function completeHabit(habitId: string): Promise<CompleteResult> {
     return { ok: false, error: code }
   }
   const completion = toCompletion(data)
-  apply((state) => ({ ...state, completions: upsert(state.completions, completion) }))
+  apply((state) => ({ ...state, completions: addCompletions(state.completions, [completion]) }))
+  // Dated differently from this screen (midnight just passed, or the clock jumped): resync.
+  if (completion.occurrenceDate !== getToday()) void reload()
   return { ok: true, completion }
 }
 
@@ -318,29 +347,26 @@ export async function updateProfile(patch: { timezone?: string; locale?: Locale 
   return false
 }
 
-/** Onboarding: save the settings, create the chosen habits, and mark it done (SPECS §7.2). */
+/**
+ * Onboarding (SPECS §7.2): one database call that saves the settings, creates the chosen
+ * habits and marks it done, or does none of that. Repeating it adds nothing.
+ */
 export async function finishOnboarding(
   timezone: string,
   locale: Locale,
   inputs: HabitInput[],
 ): Promise<boolean> {
-  const uid = userId
-  if (!uid) return false
-  const supabase = createClient()
-
-  // The timezone goes first: the database dates each new habit's start with it.
-  const settings = await supabase.from('profiles').update({ timezone, locale }).eq('user_id', uid)
-  if (settings.error) return false
-
-  if (inputs.length > 0) {
-    const added = await supabase
-      .from('user_habits')
-      .insert(inputs.map((input) => ({ ...toColumns(input), user_id: uid, preset_slug: input.presetSlug })))
-    if (added.error) return false
-  }
-
-  const done = await supabase.from('profiles').update({ onboarding_completed: true }).eq('user_id', uid)
-  if (done.error) return false
+  const { error } = await createClient().rpc('finish_onboarding', {
+    p_timezone: timezone,
+    p_locale: locale,
+    p_habits: inputs.map((input) => {
+      const { title, days_of_week } = toColumns(input)
+      return { title, days_of_week, preset_slug: input.presetSlug }
+    }),
+  })
+  if (error) return false
   await reload()
+  // It is saved, so move on even if that fetch failed. The habits arrive with the next one.
+  apply((state) => ({ ...state, profile: { ...state.profile, onboardingCompleted: true } }))
   return true
 }

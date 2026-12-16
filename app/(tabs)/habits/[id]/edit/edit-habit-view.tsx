@@ -10,6 +10,7 @@ import { HabitForm } from '@/components/habit-form'
 import { Button, PageHeader, PageSkeleton } from '@/components/ui'
 import type { Habit, HabitInput } from '@/lib/habits/types'
 import { useI18n } from '@/lib/i18n'
+import { useNotice, useOnScreen } from '@/lib/route-state'
 import { archiveHabit, restoreHabit, updateHabit, useAppData, type AppData } from '@/lib/store/habit-store'
 
 export function EditHabitView() {
@@ -53,15 +54,15 @@ function EditHabitContent({ data, id }: { data: AppData; id: string }) {
     )
   }
 
-  // Keyed by `updatedAt` so a saved edit never leaves a stale draft behind in the hidden route.
-  return <EditHabitForm key={`${habit.id}:${habit.updatedAt}`} habit={habit} />
+  return <EditHabitForm key={habit.id} habit={habit} />
 }
 
 function EditHabitForm({ habit }: { habit: Habit }) {
   const { t } = useI18n()
   const router = useRouter()
   const [confirmArchive, setConfirmArchive] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useNotice<boolean>()
+  const onScreen = useOnScreen()
   const archived = habit.archivedAt !== null
 
   const initial: HabitInput = {
@@ -71,9 +72,14 @@ function EditHabitForm({ habit }: { habit: Habit }) {
     reminderTime: habit.reminderTime,
   }
 
+  /** After a slow save the user may have moved on; don't pull them back. */
+  function backToList() {
+    if (onScreen.current) router.push('/habits')
+  }
+
   async function save(input: HabitInput) {
     const result = await updateHabit(habit.id, input)
-    if (result.ok) router.push('/habits')
+    if (result.ok) backToList()
     return result.ok
   }
 
@@ -81,7 +87,7 @@ function EditHabitForm({ habit }: { habit: Habit }) {
     setConfirmArchive(false)
     const archivedNow = await archiveHabit(habit.id)
     setFailed(!archivedNow)
-    if (archivedNow) router.push('/habits')
+    if (archivedNow) backToList()
   }
 
   async function restore() {
@@ -102,6 +108,7 @@ function EditHabitForm({ habit }: { habit: Habit }) {
       )}
 
       <HabitForm
+        discardOnLeave
         initial={initial}
         submitLabel={t('form.saveChanges')}
         onSubmit={save}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { toCompletion, toHabit, toProfile } from './rows.ts'
+import { addCompletions, toCompletion, toHabit, toProfile } from './rows.ts'
 
 const row = {
   id: 'h1',
@@ -45,7 +45,6 @@ describe('toHabit', () => {
 test('toCompletion keeps the local date exactly as stored', () => {
   const completion = toCompletion({
     id: 'c1',
-    user_id: 'u1',
     habit_id: 'h1',
     occurrence_date: '2026-12-16',
     completed_at: '2026-12-15T22:30:00.123456+00:00',
@@ -61,4 +60,26 @@ test('toProfile renames the columns', () => {
     timezone: 'Asia/Riyadh',
     onboardingCompleted: true,
   })
+})
+
+test('a timezone the browser cannot format falls back to UTC', () => {
+  for (const timezone of ['posix/Asia/Riyadh', 'posixrules', 'Mars/Base', '']) {
+    assert.equal(toProfile({ locale: 'en', timezone, onboarding_completed: true }).timezone, 'UTC')
+  }
+})
+
+test('addCompletions adds only unknown ids, and keeps the list when there are none', () => {
+  const completion = (id: string) => ({
+    id,
+    habitId: 'h1',
+    occurrenceDate: '2026-12-16',
+    completedAt: '2026-12-16T08:00:00.000Z',
+    timezoneAtCompletion: 'UTC',
+  })
+  const known = [completion('a'), completion('b')]
+  assert.equal(addCompletions(known, [completion('b')]), known)
+  assert.deepEqual(
+    addCompletions(known, [completion('b'), completion('c')]).map((c) => c.id),
+    ['a', 'b', 'c'],
+  )
 })

@@ -1,14 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { HabitCard } from '@/components/habit-card'
 import { PlusIcon } from '@/components/icons'
 import { buttonClass, PageHeader, PageSkeleton, ProgressBar } from '@/components/ui'
-import { habitStats, indexCompletions } from '@/lib/habits/derive'
-import { compareForToday, isScheduledOn } from '@/lib/habits/schedule'
+import { indexCompletions, streakFor } from '@/lib/habits/derive'
+import { dueOn } from '@/lib/habits/schedule'
 import { useI18n } from '@/lib/i18n'
+import { useNotice } from '@/lib/route-state'
 import { useAppData, type AppData, type CompleteError } from '@/lib/store/habit-store'
 
 export function TodayView() {
@@ -19,18 +20,15 @@ export function TodayView() {
 function TodayContent({ data }: { data: AppData }) {
   const { habits, completions, profile, today } = data
   const { t, fmt } = useI18n()
-  const [error, setError] = useState<CompleteError | null>(null)
+  const [error, setError] = useNotice<{ habitId: string; code: CompleteError }>()
 
   const byHabit = useMemo(() => indexCompletions(completions), [completions])
 
   const hasActive = habits.some((h) => !h.archivedAt)
-  // Due today: active, already started, and scheduled on today's weekday.
-  const due = useMemo(
-    () =>
-      habits
-        .filter((h) => !h.archivedAt && today >= h.startDate && isScheduledOn(h, today))
-        .sort(compareForToday),
-    [habits, today],
+  const due = useMemo(() => dueOn(habits, today), [habits, today])
+  const streaks = useMemo(
+    () => new Map(due.map((h) => [h.id, streakFor(h, byHabit, today, profile.timezone)])),
+    [due, byHabit, today, profile.timezone],
   )
 
   const completionToday = useMemo(
@@ -38,6 +36,8 @@ function TodayContent({ data }: { data: AppData }) {
     [completions, today],
   )
   const doneCount = due.filter((h) => completionToday.has(h.id)).length
+  // A refetch can show that the habit was done after all, which makes the message wrong.
+  const errorCode = error && !completionToday.has(error.habitId) ? error.code : null
 
   return (
     <>
@@ -61,9 +61,9 @@ function TodayContent({ data }: { data: AppData }) {
         </section>
       )}
 
-      {error && (
+      {errorCode && (
         <p role="alert" className="mb-3 text-sm text-danger">
-          {t(`today.error.${error}`)}
+          {t(`today.error.${errorCode}`)}
         </p>
       )}
 
@@ -73,10 +73,10 @@ function TodayContent({ data }: { data: AppData }) {
             <HabitCard
               key={habit.id}
               habit={habit}
-              streak={habitStats(habit, byHabit, today, profile.timezone).current}
+              streak={streaks.get(habit.id) ?? 0}
               completion={completionToday.get(habit.id)}
               timeZone={profile.timezone}
-              onError={setError}
+              onError={(code) => setError(code && { habitId: habit.id, code })}
             />
           ))}
         </ul>

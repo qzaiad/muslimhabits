@@ -198,7 +198,7 @@ export function longestStreak(span: Span, completed: ReadonlySet<ISODate>, today
       run = 0
     }
   }
-  return Math.max(best, currentStreak(span, completed, today))
+  return best
 }
 
 export type CompletionRate = {
@@ -225,7 +225,23 @@ export function completionRate30(span: Span, completed: ReadonlySet<ISODate>, to
   return { done, elapsed, rate: elapsed === 0 ? null : done / elapsed }
 }
 
-// ── Ordering (§7.3) ────────────────────────────────────────────────────────
+// ── Due today and ordering (§7.3) ──────────────────────────────────────────
+
+/** The habits to show on `date`: active, already started and scheduled, in display order. */
+export function dueOn<
+  T extends {
+    daysOfWeek: readonly number[]
+    earlierSchedules?: readonly EarlierSchedule[]
+    startDate: ISODate
+    archivedAt: string | null
+    reminderTime: string | null
+    createdAt: string
+  },
+>(habits: readonly T[], date: ISODate): T[] {
+  return habits
+    .filter((h) => !h.archivedAt && date >= h.startDate && isScheduledOn(h, date))
+    .sort(compareForToday)
+}
 
 /** Reminder time ascending, habits without one after, then oldest first. */
 export function compareForToday(
