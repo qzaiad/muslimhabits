@@ -38,8 +38,7 @@ Email/password auth and all data run on Supabase. Not built yet: password reset,
 - [lib/store/habit-store.ts](lib/store/habit-store.ts) is the data layer: a module-level external store over the browser Supabase client, read with `useSyncExternalStore` (no provider). It refetches on window focus, asking only for completions newer than those it has. "Today" comes from the server's clock (`server_now`), so don't use `new Date()` for it. Actions are async and report failure in their result. Completions are written only through `complete_habit`. [lib/habits/rows.ts](lib/habits/rows.ts) maps database rows to app types (type imports only, so it is testable).
 - The `profiles` row is created by a database trigger, from the timezone and locale sent as sign-up metadata. Never insert one from the client.
 - Sign in, sign out and a change of user all end in a full page load, which drops the store and the pages Next keeps mounted.
-- For state that must not survive leaving a route (error messages, drafts, a redirect after a slow save), use the hooks in [lib/route-state.ts](lib/route-state.ts).
-- Each route is a thin Server Component `page.tsx` (static `metadata`) rendering a client component. The `(tabs)` route group adds the nav shell; `/onboarding` and `/auth/*` sit outside it.
+- The `(tabs)` route group adds the nav shell; `/onboarding` and `/auth/*` sit outside it.
 
 Rules that come from `cacheComponents` and are easy to break:
 
@@ -49,7 +48,7 @@ Rules that come from `cacheComponents` and are easy to break:
 
 ### i18n
 
-English and Arabic via flat keys in [messages/](messages/), typed so `ar.json` must contain every `en.json` key. Use `useI18n()` from [lib/i18n](lib/i18n/index.ts) (`t`, `fmt`, `dir`). Use logical Tailwind properties only (`ps-/pe-/ms-/me-/start-/text-start`), and `rtl:-scale-x-100` on directional icons. The locale is saved in `profiles.locale` and mirrored to `localStorage['mh.locale']`, and an inline script in [app/layout.tsx](app/layout.tsx) sets `lang`/`dir` before paint. Routes are not locale-prefixed. **The Arabic strings are a draft that needs native review** (SPECS §17). Habit titles are stored strings and are never retranslated.
+English and Arabic via flat keys in [messages/](messages/), typed so `ar.json` must contain every `en.json` key. The locale is saved in `profiles.locale` and mirrored to `localStorage['mh.locale']`, and an inline script in [app/layout.tsx](app/layout.tsx) sets `lang`/`dir` before paint. Routes are not locale-prefixed. **The Arabic strings are a draft that needs native review** (SPECS §17). Habit titles are stored strings and are never retranslated.
 
 ### Supabase auth wiring
 
