@@ -26,13 +26,14 @@ function NewHabitContent({ data }: { data: AppData }) {
   const router = useRouter()
   const [step, setStep] = useState<Step>(null)
 
-  function save(input: HabitInput) {
-    const result = createHabit(input)
-    if (!result.ok) return
+  async function save(input: HabitInput) {
+    const result = await createHabit(input)
+    if (!result.ok) return false
     // This route stays mounted (hidden) after navigating away, so reset it here
     // or "Add habit" would reopen on the previous form.
     setStep(null)
     router.push(isScheduledOn(result.habit, data.today) ? '/today' : '/habits')
+    return true
   }
 
   if (step) {

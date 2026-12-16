@@ -4,22 +4,35 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { LanguageSwitch } from '@/components/language-switch'
+import { LoadError } from '@/components/load-error'
 import { PresetCheckCard } from '@/components/preset-card'
 import { TimezoneSelect } from '@/components/timezone-select'
 import { Button, PageSkeleton } from '@/components/ui'
 import { PRESETS, presetTitle } from '@/lib/habits/presets'
 import { useI18n } from '@/lib/i18n'
-import { finishOnboarding, useAppData, type AppData } from '@/lib/store/habit-store'
+import { finishOnboarding, useAppData, useHabits, type AppData } from '@/lib/store/habit-store'
+import { browserTimezone } from '@/lib/timezone'
 
 export function OnboardingView() {
+  const { status } = useHabits()
   const data = useAppData()
+  if (status === 'error') {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-10">
+        <LoadError />
+      </div>
+    )
+  }
   return data ? <OnboardingContent data={data} /> : <PageSkeleton />
 }
 
 function OnboardingContent({ data }: { data: AppData }) {
   const { t, locale } = useI18n()
   const router = useRouter()
-  const [timezone, setTimezone] = useState(data.profile.timezone)
+  // The detected timezone is preselected (SPECS §7.2). This only mounts in the browser.
+  const [timezone, setTimezone] = useState(browserTimezone)
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
 
   // Onboarding is shown once (SPECS §15). Finishing it flips this flag too, which is what
@@ -38,10 +51,13 @@ function OnboardingContent({ data }: { data: AppData }) {
     setSelected(next)
   }
 
-  function submit() {
+  async function submit() {
+    setPending(true)
+    setFailed(false)
     // Titles are copied in the active locale and owned by the habit from here on (SPECS §7.6).
-    finishOnboarding(
+    const finished = await finishOnboarding(
       timezone,
+      locale,
       PRESETS.filter((p) => selected.has(p.slug)).map((p) => ({
         presetSlug: p.slug,
         title: presetTitle(p, locale),
@@ -49,6 +65,8 @@ function OnboardingContent({ data }: { data: AppData }) {
         reminderTime: null,
       })),
     )
+    setPending(false)
+    setFailed(!finished)
   }
 
   return (
@@ -93,7 +111,13 @@ function OnboardingContent({ data }: { data: AppData }) {
           </ul>
         </section>
 
-        <Button onClick={submit} className="w-full">
+        {failed && (
+          <p role="alert" className="text-sm text-danger">
+            {t('error.save')}
+          </p>
+        )}
+
+        <Button onClick={submit} disabled={pending} className="w-full">
           {t('onboarding.continue')}
         </Button>
       </div>

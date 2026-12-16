@@ -6,7 +6,7 @@ import { CheckIcon, ClockIcon, FlameIcon } from '@/components/icons'
 import { Button } from '@/components/ui'
 import type { Completion, Habit } from '@/lib/habits/types'
 import { useI18n } from '@/lib/i18n'
-import { completeHabit } from '@/lib/store/habit-store'
+import { completeHabit, type CompleteError } from '@/lib/store/habit-store'
 
 /**
  * One due habit on Today. Completion is permanent, so there is a "Mark done"
@@ -17,19 +17,25 @@ export function HabitCard({
   streak,
   completion,
   timeZone,
+  onError,
 }: {
   habit: Habit
   streak: number
   completion: Completion | undefined
   timeZone: string
+  /** Reported to the list, because this card may be gone after the refetch an error causes. */
+  onError: (error: CompleteError | null) => void
 }) {
   const { t, fmt } = useI18n()
-  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
   const done = completion !== undefined
 
-  function markDone() {
-    const result = completeHabit(habit.id)
-    setError(result.ok ? null : t(`today.error.${result.error}`))
+  async function markDone() {
+    setPending(true)
+    onError(null)
+    const result = await completeHabit(habit.id)
+    setPending(false)
+    if (!result.ok) onError(result.error)
   }
 
   return (
@@ -69,17 +75,11 @@ export function HabitCard({
             {t('today.doneAt', { time: fmt.timeOf(completion.completedAt, timeZone) })}
           </p>
         ) : (
-          <Button onClick={markDone} className="shrink-0">
+          <Button onClick={markDone} disabled={pending} className="shrink-0">
             {t('today.markDone')}
           </Button>
         )}
       </div>
-
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
     </li>
   )
 }

@@ -21,6 +21,7 @@ function HabitsContent({ data }: { data: AppData }) {
   const { habits, completions, profile, today } = data
   const { t } = useI18n()
   const [pendingArchive, setPendingArchive] = useState<Habit | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const byHabit = useMemo(() => indexCompletions(completions), [completions])
   const active = useMemo(
@@ -32,9 +33,14 @@ function HabitsContent({ data }: { data: AppData }) {
     [habits],
   )
 
-  function confirmArchive() {
-    if (pendingArchive) archiveHabit(pendingArchive.id)
+  async function confirmArchive() {
+    const habit = pendingArchive
     setPendingArchive(null)
+    if (habit) setFailed(!(await archiveHabit(habit.id)))
+  }
+
+  async function restore(habit: Habit) {
+    setFailed(!(await restoreHabit(habit.id)))
   }
 
   return (
@@ -48,6 +54,12 @@ function HabitsContent({ data }: { data: AppData }) {
           </Link>
         }
       />
+
+      {failed && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {t('error.save')}
+        </p>
+      )}
 
       {active.length > 0 ? (
         <ul className="space-y-3">
@@ -79,7 +91,7 @@ function HabitsContent({ data }: { data: AppData }) {
                 key={habit.id}
                 habit={habit}
                 archivedOn={spanOf(habit, profile.timezone).archivedOn ?? today}
-                onRestore={(h) => restoreHabit(h.id)}
+                onRestore={restore}
               />
             ))}
           </ul>

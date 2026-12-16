@@ -10,7 +10,8 @@ import { LOCALE_KEY } from './constants'
  * `useSyncExternalStore` with an `en` server snapshot: the server can't know the
  * stored value, and reading it during render would break prerendering.
  *
- * TODO(supabase): also write `profiles.locale`; this key stays as the mirror.
+ * For a signed-in user `profiles.locale` is the saved value and this key mirrors it
+ * (see lib/store/habit-store.ts).
  */
 const listeners = new Set<() => void>()
 

@@ -3,14 +3,10 @@
 import { useId, useState, type ReactNode } from 'react'
 
 import { SchedulePicker } from '@/components/schedule-picker'
-import { Button, Switch } from '@/components/ui'
+import { Button, Switch, fieldClass } from '@/components/ui'
 import { TITLE_MAX, type Weekday } from '@/lib/habits/schedule'
 import type { HabitInput } from '@/lib/habits/types'
 import { useI18n, type MessageKey } from '@/lib/i18n'
-
-const field =
-  'min-h-11 w-full rounded-md border bg-surface px-3 text-base text-fg placeholder:text-muted ' +
-  'aria-[invalid=true]:border-danger border-border'
 
 function Section({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
@@ -51,7 +47,8 @@ export function HabitForm({
 }: {
   initial: HabitInput
   submitLabel: string
-  onSubmit: (input: HabitInput) => void
+  /** Resolves to false when saving failed, so the form can say so and keep the draft. */
+  onSubmit: (input: HabitInput) => Promise<boolean>
   onCancel: () => void
   extraActions?: ReactNode
 }) {
@@ -61,6 +58,8 @@ export function HabitForm({
   const [reminderOn, setReminderOn] = useState(initial.reminderTime !== null)
   const [reminderTime, setReminderTime] = useState(initial.reminderTime ?? '')
   const [attempted, setAttempted] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   const ids = { title: useId(), titleError: useId(), daysError: useId(), time: useId(), timeError: useId() }
 
@@ -75,16 +74,21 @@ export function HabitForm({
     <form
       noValidate
       className="space-y-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         setAttempted(true)
-        if (errors.title || errors.days || errors.reminder) return
-        onSubmit({
+        if (pending || errors.title || errors.days || errors.reminder) return
+        setPending(true)
+        setFailed(false)
+        const saved = await onSubmit({
           presetSlug: initial.presetSlug,
           title: title.trim(),
           daysOfWeek: days,
           reminderTime: reminderOn ? reminderTime : null,
         })
+        // The route stays mounted after navigating away, so leave the button usable.
+        setPending(false)
+        setFailed(!saved)
       }}
     >
       <Section label={t('form.title')} htmlFor={ids.title}>
@@ -97,7 +101,7 @@ export function HabitForm({
           onChange={(e) => setTitle(e.target.value)}
           aria-invalid={show('title') !== null}
           aria-describedby={show('title') ? ids.titleError : undefined}
-          className={field}
+          className={fieldClass}
         />
         <FieldError id={ids.titleError} message={show('title')} />
       </Section>
@@ -125,7 +129,7 @@ export function HabitForm({
                 onChange={(e) => setReminderTime(e.target.value)}
                 aria-invalid={show('reminder') !== null}
                 aria-describedby={show('reminder') ? ids.timeError : undefined}
-                className={`${field} sm:max-w-48`}
+                className={`${fieldClass} sm:max-w-48`}
               />
               <FieldError id={ids.timeError} message={show('reminder')} />
             </div>
@@ -135,9 +139,17 @@ export function HabitForm({
         )}
       </div>
 
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          {t('error.save')}
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2 pt-2">
-        <Button type="submit">{submitLabel}</Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button type="submit" disabled={pending}>
+          {submitLabel}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={pending}>
           {t('common.cancel')}
         </Button>
         {extraActions}

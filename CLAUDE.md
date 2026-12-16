@@ -11,7 +11,7 @@ This is Next.js 16 with React 19 and has breaking changes versus older Next.js. 
 - `npm run dev`: dev server on :3000
 - `npm run build` / `npm start`: production build and serve
 - `npm run lint`: ESLint (flat config, `eslint-config-next`)
-- `npm test`: `node --test` over `lib/**/*.test.ts` (the pure schedule/stats logic). No test framework and no UI tests.
+- `npm test`: `node --test` over `lib/**/*.test.ts` (the pure schedule/stats logic and row mapping). No test framework and no UI tests.
 
 The host has Node 18, so run all of these inside the container, e.g. `docker compose exec -T web npm test`. See [docs/docker.md](docs/docker.md).
 
@@ -28,14 +28,16 @@ Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT
 - Habits are archived, never deleted. Presets are templates that create user-owned habits.
 - Reminders are in-app only, and there is no offline support.
 
-### Current state: screens on mock data
+### Current state
 
-The screens (Today, Habits, Add/Edit Habit, Stats, Settings, `/onboarding`) are built and run on an **in-memory mock store with no auth and no Supabase calls**. `/` redirects to `/today`. Not built yet: auth pages, reminder timers and the permission-on-save prompt, persistence (a hard reload resets to the seed), and Sign out (a disabled stub in Settings).
+Email/password auth and all data run on Supabase. Not built yet: password reset, the redirect to `/onboarding` (the screen exists and is reachable by URL), reminder timers and the permission-on-save prompt. `/` redirects to `/today`.
 
-- [lib/habits/schedule.ts](lib/habits/schedule.ts) is a **pure module with no imports**: the single source for weekday, streak and 30-day-rate logic (SPECS §7.10, §13). Keep it import-free so `node --test` can run it, and change it only together with [schedule.test.ts](lib/habits/schedule.test.ts). Weekdays are 0–6 with 0 = Sunday, dates are `YYYY-MM-DD` strings, and an incomplete "today" never breaks a streak. Editing a habit's weekdays records the old ones in `earlierSchedules` (`withScheduleChange`), so each past date is judged under the schedule that applied then and earned streaks don't move (SPECS §14). SPECS §10.3 has no column for this, so the Supabase schema needs an equivalent schedule history.
-- [lib/store/habit-store.ts](lib/store/habit-store.ts) is a module-level external store read with `useSyncExternalStore` (no provider). Its actions (`completeHabit` etc.) mirror the SPECS `complete_habit` contract and error codes, so replacing it with Supabase should not touch the views. Mock-only code lives in [lib/mock/seed.ts](lib/mock/seed.ts).
-- Mock scenarios on a hard load: `?mock=new` (onboarding, no habits), `?mock=empty`, `?mock=quiet` (habits, none due today).
-- Each route is a thin Server Component `page.tsx` (static `metadata`) rendering a colocated client `*-view.tsx`. The `(tabs)` route group adds the nav shell; `/onboarding` sits outside it.
+- [supabase/migrations/](supabase/migrations/) is the schema: three tables, RLS, the server-owned habit columns (set by triggers) and `complete_habit`. After changing it, regenerate [database.types.ts](lib/supabase/database.types.ts) with the Supabase MCP server.
+- [lib/habits/schedule.ts](lib/habits/schedule.ts) is a **pure module with no imports**: the single source for weekday, streak and 30-day-rate logic (SPECS §7.10, §13). Keep it import-free so `node --test` can run it, and change it only together with [schedule.test.ts](lib/habits/schedule.test.ts). Weekdays are 0–6 with 0 = Sunday, dates are `YYYY-MM-DD` strings, and an incomplete "today" never breaks a streak. Editing a habit's weekdays records the old ones in `earlierSchedules`, so each past date is judged under the schedule that applied then (SPECS §14). The database trigger writes that history; `withScheduleChange` is the same rule in TypeScript and no app code calls it.
+- [lib/store/habit-store.ts](lib/store/habit-store.ts) is the data layer: a module-level external store over the browser Supabase client, read with `useSyncExternalStore` (no provider). It refetches on window focus. Actions are async and report failure in their result. Completions are written only through `complete_habit`. [lib/habits/rows.ts](lib/habits/rows.ts) maps database rows to app types (type imports only, so it is testable).
+- The `profiles` row is created by a database trigger. Never insert one from the client.
+- Sign in, sign out and a change of user all end in a full page load, which drops the store and the pages Next keeps mounted.
+- Each route is a thin Server Component `page.tsx` (static `metadata`) rendering a client component. The `(tabs)` route group adds the nav shell; `/onboarding` and `/auth/*` sit outside it.
 
 Rules that come from `cacheComponents` and are easy to break:
 
@@ -45,7 +47,7 @@ Rules that come from `cacheComponents` and are easy to break:
 
 ### i18n
 
-English and Arabic via flat keys in [messages/](messages/), typed so `ar.json` must contain every `en.json` key. Use `useI18n()` from [lib/i18n](lib/i18n/index.ts) (`t`, `fmt`, `dir`). Use logical Tailwind properties only (`ps-/pe-/ms-/me-/start-/text-start`), and `rtl:-scale-x-100` on directional icons. The locale lives in `localStorage['mh.locale']`, and an inline script in [app/layout.tsx](app/layout.tsx) sets `lang`/`dir` before paint. Routes are not locale-prefixed. **The Arabic strings are a draft that needs native review** (SPECS §17). Habit titles are stored strings and are never retranslated.
+English and Arabic via flat keys in [messages/](messages/), typed so `ar.json` must contain every `en.json` key. Use `useI18n()` from [lib/i18n](lib/i18n/index.ts) (`t`, `fmt`, `dir`). Use logical Tailwind properties only (`ps-/pe-/ms-/me-/start-/text-start`), and `rtl:-scale-x-100` on directional icons. The locale is saved in `profiles.locale` and mirrored to `localStorage['mh.locale']`, and an inline script in [app/layout.tsx](app/layout.tsx) sets `lang`/`dir` before paint. Routes are not locale-prefixed. **The Arabic strings are a draft that needs native review** (SPECS §17). Habit titles are stored strings and are never retranslated.
 
 ### Supabase auth wiring
 
@@ -53,9 +55,9 @@ Three clients in `lib/supabase/`, each for a different runtime. Use the right on
 
 - [client.ts](lib/supabase/client.ts): `createBrowserClient`, for Client Components.
 - [server.ts](lib/supabase/server.ts): async `createClient()` for Server Components, Actions and Route Handlers. Create one per request. Its `setAll` swallows errors in Server Components because the proxy refreshes the session.
-- [proxy.ts](lib/supabase/proxy.ts): `updateSession`, called from the root [proxy.ts](proxy.ts) on every non-static request to refresh session cookies. It calls `auth.getClaims()` right after creating the client, and no code may run between the two.
+- [proxy.ts](lib/supabase/proxy.ts): `updateSession`, called from the root [proxy.ts](proxy.ts) on every non-static request to refresh session cookies and redirect signed-out visitors to `/auth/sign-in` (only the `/auth/sign-in` and `/auth/sign-up` pages are public). It calls `auth.getClaims()` right after creating the client, and no code may run between the two.
 
-Row Level Security, not the key, protects data, because the publishable key is public.
+Row Level Security, not the key or the proxy redirect, protects data, because the publishable key is public.
 
 ## Other
 

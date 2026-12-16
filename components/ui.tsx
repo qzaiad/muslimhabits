@@ -36,6 +36,12 @@ export function Button({
   return <button type={type} className={`${buttonClass({ variant, size })} ${className}`} {...rest} />
 }
 
+// ── Text field ─────────────────────────────────────────────────────────────
+
+export const fieldClass =
+  'min-h-11 w-full rounded-md border bg-surface px-3 text-base text-fg placeholder:text-muted ' +
+  'aria-[invalid=true]:border-danger border-border'
+
 // ── Progress bar ───────────────────────────────────────────────────────────
 
 /** A thin bar. `value` is 0–1. It is decorative: always show the number beside it. */

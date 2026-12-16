@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import { HabitCard } from '@/components/habit-card'
 import { PlusIcon } from '@/components/icons'
@@ -9,7 +9,7 @@ import { buttonClass, PageHeader, PageSkeleton, ProgressBar } from '@/components
 import { habitStats, indexCompletions } from '@/lib/habits/derive'
 import { compareForToday, isScheduledOn } from '@/lib/habits/schedule'
 import { useI18n } from '@/lib/i18n'
-import { useAppData, type AppData } from '@/lib/store/habit-store'
+import { useAppData, type AppData, type CompleteError } from '@/lib/store/habit-store'
 
 export function TodayView() {
   const data = useAppData()
@@ -19,6 +19,7 @@ export function TodayView() {
 function TodayContent({ data }: { data: AppData }) {
   const { habits, completions, profile, today } = data
   const { t, fmt } = useI18n()
+  const [error, setError] = useState<CompleteError | null>(null)
 
   const byHabit = useMemo(() => indexCompletions(completions), [completions])
 
@@ -60,6 +61,12 @@ function TodayContent({ data }: { data: AppData }) {
         </section>
       )}
 
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {t(`today.error.${error}`)}
+        </p>
+      )}
+
       {due.length > 0 ? (
         <ul className="space-y-3">
           {due.map((habit) => (
@@ -69,6 +76,7 @@ function TodayContent({ data }: { data: AppData }) {
               streak={habitStats(habit, byHabit, today, profile.timezone).current}
               completion={completionToday.get(habit.id)}
               timeZone={profile.timezone}
+              onError={setError}
             />
           ))}
         </ul>

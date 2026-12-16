@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { BellIcon } from '@/components/icons'
 import { LanguageSwitch } from '@/components/language-switch'
@@ -12,7 +12,7 @@ import {
   useNotificationPermission,
   type PermissionState,
 } from '@/lib/notifications'
-import { updateProfile, useAppData, type AppData } from '@/lib/store/habit-store'
+import { signOut, updateProfile, useAppData, type AppData } from '@/lib/store/habit-store'
 
 export function SettingsView() {
   const data = useAppData()
@@ -45,20 +45,32 @@ const PERMISSION_STYLE: Record<PermissionState, string> = {
 function SettingsContent({ data }: { data: AppData }) {
   const { t } = useI18n()
   const permission = useNotificationPermission()
+  const [failed, setFailed] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+
+  async function save(patch: Parameters<typeof updateProfile>[0]) {
+    setFailed(!(await updateProfile(patch)))
+  }
 
   return (
     <>
       <PageHeader title={t('settings.title')} />
 
+      {failed && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {t('error.save')}
+        </p>
+      )}
+
       <div className="space-y-4">
         <Card title={t('settings.language')}>
-          <LanguageSwitch />
+          <LanguageSwitch onSelect={(locale) => void save({ locale })} />
         </Card>
 
         <Card title={t('settings.timezone')}>
           <TimezoneSelect
             value={data.profile.timezone}
-            onChange={(timezone) => updateProfile({ timezone })}
+            onChange={(timezone) => void save({ timezone })}
           />
         </Card>
 
@@ -87,10 +99,15 @@ function SettingsContent({ data }: { data: AppData }) {
           )}
         </Card>
 
-        {/* A stub until auth exists; it is listed so the screen matches SPECS §8. */}
         <Card title={t('settings.signOut')}>
-          <p className="text-sm text-muted">{t('settings.signOutSoon')}</p>
-          <Button variant="secondary" disabled>
+          <Button
+            variant="secondary"
+            disabled={signingOut}
+            onClick={() => {
+              setSigningOut(true)
+              void signOut()
+            }}
+          >
             {t('settings.signOut')}
           </Button>
         </Card>

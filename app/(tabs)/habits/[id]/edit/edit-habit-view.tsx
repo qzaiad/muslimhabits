@@ -61,6 +61,7 @@ function EditHabitForm({ habit }: { habit: Habit }) {
   const { t } = useI18n()
   const router = useRouter()
   const [confirmArchive, setConfirmArchive] = useState(false)
+  const [failed, setFailed] = useState(false)
   const archived = habit.archivedAt !== null
 
   const initial: HabitInput = {
@@ -70,14 +71,21 @@ function EditHabitForm({ habit }: { habit: Habit }) {
     reminderTime: habit.reminderTime,
   }
 
-  function save(input: HabitInput) {
-    if (updateHabit(habit.id, input).ok) router.push('/habits')
+  async function save(input: HabitInput) {
+    const result = await updateHabit(habit.id, input)
+    if (result.ok) router.push('/habits')
+    return result.ok
   }
 
-  function archive() {
+  async function archive() {
     setConfirmArchive(false)
-    archiveHabit(habit.id)
-    router.push('/habits')
+    const archivedNow = await archiveHabit(habit.id)
+    setFailed(!archivedNow)
+    if (archivedNow) router.push('/habits')
+  }
+
+  async function restore() {
+    setFailed(!(await restoreHabit(habit.id)))
   }
 
   return (
@@ -87,6 +95,11 @@ function EditHabitForm({ habit }: { habit: Habit }) {
       {archived && (
         <p className="mb-5 rounded-md bg-surface-2 px-4 py-3 text-sm text-muted">{t('edit.archivedNote')}</p>
       )}
+      {failed && (
+        <p role="alert" className="mb-5 text-sm text-danger">
+          {t('error.save')}
+        </p>
+      )}
 
       <HabitForm
         initial={initial}
@@ -95,7 +108,7 @@ function EditHabitForm({ habit }: { habit: Habit }) {
         onCancel={() => router.push('/habits')}
         extraActions={
           archived ? (
-            <Button variant="ghost" onClick={() => restoreHabit(habit.id)}>
+            <Button variant="ghost" onClick={restore}>
               <RestoreIcon className="size-5" />
               {t('common.restore')}
             </Button>

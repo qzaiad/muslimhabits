@@ -43,8 +43,9 @@ export type Completion = {
   timezoneAtCompletion: string
 }
 
-/** Locale lives in the i18n store for now; it joins the profile when Supabase lands. */
 export type Profile = {
+  /** The saved language. `localStorage` mirrors it for screens shown before it can be read (§7.11). */
+  locale: Locale
   timezone: string
   onboardingCompleted: boolean
 }

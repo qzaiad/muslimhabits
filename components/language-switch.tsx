@@ -12,7 +12,7 @@ const LANGUAGES: { locale: Locale; name: string }[] = [
 ]
 
 /** Changing the language flips translations and direction immediately (SPECS §7.2, §9.6). */
-export function LanguageSwitch() {
+export function LanguageSwitch({ onSelect }: { onSelect?: (locale: Locale) => void }) {
   const { locale, t } = useI18n()
   const name = useId()
 
@@ -28,7 +28,10 @@ export function LanguageSwitch() {
             type="radio"
             name={name}
             checked={locale === language.locale}
-            onChange={() => setLocale(language.locale)}
+            onChange={() => {
+              setLocale(language.locale)
+              onSelect?.(language.locale)
+            }}
             className="sr-only"
           />
           {language.name}

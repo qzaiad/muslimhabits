@@ -1,71 +1,178 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import {
-  isScheduledOn,
-  normalizeDays,
-  todayIn,
-  validateHabitInput,
-  withScheduleChange,
-  type HabitInputError,
-} from '@/lib/habits/schedule'
-import type { Completion, Habit, HabitInput, HabitsState, ISODate, Profile } from '@/lib/habits/types'
-import { buildState, scenarioFrom } from '@/lib/mock/seed'
+import { toCompletion, toHabit, toProfile } from '@/lib/habits/rows'
+import { normalizeDays, todayIn, validateHabitInput, type HabitInputError } from '@/lib/habits/schedule'
+import type { Completion, Habit, HabitInput, HabitsState, ISODate, Locale, Profile } from '@/lib/habits/types'
+import { setLocale } from '@/lib/i18n/locale'
+import { createClient } from '@/lib/supabase/client'
+import type { Tables } from '@/lib/supabase/database.types'
 
 /**
- * MOCK DATA LAYER — the only module that gets replaced when Supabase lands.
+ * The signed-in user's data: a module-level external store over Supabase, read through
+ * `useSyncExternalStore`.
+ *   • the server snapshot is `loading`, so prerendering never touches the session,
+ *     the clock or the browser timezone (required by `cacheComponents`);
+ *   • the first subscriber starts the load, and it refetches when the window regains
+ *     focus. That is the whole cross-session synchronisation (SPECS §7.3);
+ *   • signing in, out or as someone else is a full page load, which drops this state.
  *
- * It is a module-level external store read through `useSyncExternalStore`:
- *   • the server snapshot is `loading`, so prerendering never touches the clock,
- *     localStorage or the browser timezone (required by `cacheComponents`);
- *   • the first client read builds the mock state, so there is no provider and
- *     no setState-in-effect;
- *   • state is in memory only — a hard reload resets to the seed.
- *
- * The surface (hooks + actions) mirrors what the real data layer must offer.
- * `completeHabit` re-derives "today" itself, exactly like the `complete_habit`
- * database function: the caller's clock is never the authority (SPECS §7.4).
+ * Row Level Security decides which rows come back. Completions are written only by
+ * the `complete_habit` database function, whose clock decides what "today" is (§7.4).
  */
 
-export type HabitsView = { status: 'loading' } | ({ status: 'ready' } & HabitsState)
+export type HabitsView = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & HabitsState)
 export type ReadyHabits = Extract<HabitsView, { status: 'ready' }>
 
 const LOADING: HabitsView = { status: 'loading' }
+/** The Data API returns at most this many rows a request, and years of history is more. */
+const PAGE_SIZE = 1000
+
 const listeners = new Set<() => void>()
-let view: ReadyHabits | null = null
+let view: HabitsView = LOADING
+/** The user the state belongs to. */
+let userId: string | null = null
+/** Bumped by every write, so a fetch that started before one is thrown away. */
+let version = 0
+let inFlight: Promise<void> | null = null
+let started = false
+let signingOut = false
+
+function show(next: HabitsView) {
+  view = next
+  for (const listener of listeners) listener()
+}
+
+function commit(state: HabitsState) {
+  // The profile holds the language and localStorage mirrors it (SPECS §7.11). Only a change is
+  // applied, so this never undoes a language picked in another tab and not yet fetched here.
+  const previous = view.status === 'ready' ? view.profile.locale : null
+  if (state.profile.locale !== previous) setLocale(state.profile.locale)
+  show({ ...state, status: 'ready' })
+}
+
+/** Folds a finished write into what is on screen. */
+function apply(update: (state: HabitsState) => HabitsState) {
+  version++
+  if (view.status === 'ready') commit(update(view))
+}
+
+function upsert<T extends { id: string }>(items: T[], item: T): T[] {
+  return items.some((x) => x.id === item.id) ? items.map((x) => (x.id === item.id ? item : x)) : [...items, item]
+}
+
+// ── Loading ────────────────────────────────────────────────────────────────
+
+async function fetchCompletions(uid: string): Promise<Completion[]> {
+  const supabase = createClient()
+  const rows: Tables<'habit_completions'>[] = []
+  for (;;) {
+    const { data, count, error } = await supabase
+      .from('habit_completions')
+      .select('*', { count: 'exact' })
+      .eq('user_id', uid)
+      .order('completed_at')
+      .order('id')
+      .range(rows.length, rows.length + PAGE_SIZE - 1)
+    if (error) throw error
+    rows.push(...data)
+    if (data.length === 0 || rows.length >= (count ?? 0)) return rows.map(toCompletion)
+  }
+}
+
+async function fetchState(uid: string): Promise<HabitsState> {
+  const supabase = createClient()
+  const [profile, habits, completions] = await Promise.all([
+    supabase.from('profiles').select('locale, timezone, onboarding_completed').eq('user_id', uid).single(),
+    supabase.from('user_habits').select('*').eq('user_id', uid).order('created_at').order('id'),
+    fetchCompletions(uid),
+  ])
+  if (profile.error) throw profile.error
+  if (habits.error) throw habits.error
+  return { profile: toProfile(profile.data), habits: habits.data.map(toHabit), completions }
+}
+
+/** A full page load: it also drops every page Next keeps mounted. */
+function leave() {
+  window.location.replace('/auth/sign-in')
+}
+
+async function load() {
+  try {
+    const { data, error } = await createClient().auth.getSession()
+    // An error here is usually the network failing a token refresh, not a sign-out.
+    if (error) throw error
+    if (!data.session) return leave()
+    const uid = data.session.user.id
+    // Someone else signed in from another tab.
+    if (userId && userId !== uid) return window.location.reload()
+    userId = uid
+
+    let state: HabitsState
+    let startedAt: number
+    do {
+      startedAt = version
+      state = await fetchState(uid)
+    } while (startedAt !== version)
+    commit(state)
+  } catch (error) {
+    console.error('Loading habits failed', error)
+    // A failed refetch keeps what is on screen; only a first load has nothing to show.
+    if (view.status !== 'ready') show({ status: 'error' })
+  }
+}
+
+function refresh(): Promise<void> {
+  inFlight ??= load().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+/** Fetches again, discarding whatever is already on its way. */
+function reload(): Promise<void> {
+  version++
+  return refresh()
+}
+
+/** After a failed first load. */
+export function retryLoad() {
+  show(LOADING)
+  void reload()
+}
+
+function start() {
+  if (started) return
+  started = true
+  createClient().auth.onAuthStateChange((event, session) => {
+    // Our own sign out leaves once its request is done. Leaving now could cancel it.
+    if (event === 'SIGNED_OUT') {
+      if (!signingOut) leave()
+    } else if (session && userId && session.user.id !== userId) window.location.reload()
+  })
+  window.addEventListener('focus', () => void refresh())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refresh()
+  })
+  void refresh()
+}
+
+// ── Reads ──────────────────────────────────────────────────────────────────
 
 function subscribe(onChange: () => void) {
   listeners.add(onChange)
+  start()
   return () => {
     listeners.delete(onChange)
   }
 }
 
-function init(): ReadyHabits {
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  const state = buildState(new Date(), timezone, scenarioFrom(window.location.search))
-  view = { status: 'ready', ...state }
-  return view
-}
-
-function current(): ReadyHabits {
-  return view ?? init()
-}
-
-function commit(next: HabitsState) {
-  view = { status: 'ready', ...next }
-  for (const listener of listeners) listener()
-}
-
-// ── Reads ──────────────────────────────────────────────────────────────────
-
 export function useHabits(): HabitsView {
-  return useSyncExternalStore(subscribe, current, () => LOADING)
+  return useSyncExternalStore(subscribe, () => view, () => LOADING)
 }
 
 function subscribeClock(onChange: () => void) {
   // "Today" can change while the page stays open: re-read on focus, tab
-  // visibility and a slow tick. This is also the hook where a real data layer
-  // would refetch on focus (SPECS §7.3).
+  // visibility and a slow tick.
   const unsubscribe = subscribe(onChange)
   window.addEventListener('focus', onChange)
   document.addEventListener('visibilitychange', onChange)
@@ -78,18 +185,18 @@ function subscribeClock(onChange: () => void) {
   }
 }
 
-function readToday(): ISODate {
-  return todayIn(current().profile.timezone, new Date())
+function readToday(): ISODate | null {
+  return view.status === 'ready' ? todayIn(view.profile.timezone, new Date()) : null
 }
 
-/** The user's current local date, or null until the browser is available. */
+/** The user's current local date, for display. Null until the profile has loaded. */
 export function useToday(): ISODate | null {
   return useSyncExternalStore(subscribeClock, readToday, () => null)
 }
 
 export type AppData = ReadyHabits & { today: ISODate }
 
-/** Everything a screen needs, or null while it isn't available yet (server render, first paint). */
+/** Everything a screen needs, or null while it isn't available (server render, loading, failed). */
 export function useAppData(): AppData | null {
   const data = useHabits()
   const today = useToday()
@@ -101,128 +208,139 @@ export function useAppData(): AppData | null {
 
 // ── Actions ────────────────────────────────────────────────────────────────
 
-function newId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+export async function signOut(): Promise<void> {
+  signingOut = true
+  // `local`: this browser only. The stored session is dropped even if the server can't be reached.
+  await createClient().auth.signOut({ scope: 'local' })
+  leave()
 }
 
-export type CompleteError = 'not_found' | 'archived' | 'not_scheduled' | 'before_start'
+const COMPLETE_ERRORS = ['not_found', 'archived', 'not_scheduled', 'before_start'] as const
+
+export type CompleteError = (typeof COMPLETE_ERRORS)[number] | 'failed'
 export type CompleteResult =
   | { ok: true; completion: Completion }
   | { ok: false; error: CompleteError }
 
-/** Mirrors `complete_habit(habit_id)` (SPECS §7.4). Completing twice is a success, not an error. */
-export function completeHabit(habitId: string): CompleteResult {
-  const state = current()
-  const habit = state.habits.find((h) => h.id === habitId)
-  if (!habit) return { ok: false, error: 'not_found' }
-  if (habit.archivedAt) return { ok: false, error: 'archived' }
-
-  const now = new Date()
-  const today = todayIn(state.profile.timezone, now)
-  if (!isScheduledOn(habit, today)) return { ok: false, error: 'not_scheduled' }
-  if (today < habit.startDate) return { ok: false, error: 'before_start' }
-
-  const existing = state.completions.find((c) => c.habitId === habitId && c.occurrenceDate === today)
-  if (existing) return { ok: true, completion: existing }
-
-  const completion: Completion = {
-    id: newId(),
-    habitId,
-    occurrenceDate: today,
-    completedAt: now.toISOString(),
-    timezoneAtCompletion: state.profile.timezone,
+/** Calls `complete_habit` (SPECS §7.4). Completing twice is a success, not an error. */
+export async function completeHabit(habitId: string): Promise<CompleteResult> {
+  const { data, error } = await createClient().rpc('complete_habit', { habit_id: habitId })
+  if (error) {
+    const code = COMPLETE_ERRORS.find((c) => c === error.message) ?? 'failed'
+    // The list on screen is out of date: the habit was archived or rescheduled elsewhere (§14).
+    if (code === 'not_found' || code === 'archived' || code === 'not_scheduled') void reload()
+    return { ok: false, error: code }
   }
-  commit({ ...state, completions: [...state.completions, completion] })
+  const completion = toCompletion(data)
+  apply((state) => ({ ...state, completions: upsert(state.completions, completion) }))
   return { ok: true, completion }
 }
 
 export type HabitResult =
   | { ok: true; habit: Habit }
-  | { ok: false; error: HabitInputError | 'not_found' }
+  | { ok: false; error: HabitInputError | 'failed' }
 
-function clean(input: HabitInput): HabitInput {
-  return { ...input, title: input.title.trim(), daysOfWeek: normalizeDays(input.daysOfWeek) }
-}
-
-function buildHabit(input: HabitInput, profile: Profile, now: Date): Habit {
-  const stamp = now.toISOString()
+/** The columns a client may write. The database trigger owns the rest. */
+function toColumns(input: HabitInput) {
   return {
-    id: newId(),
-    ...clean(input),
-    earlierSchedules: [],
-    // Written once, from the profile timezone, never recomputed (SPECS §10.3).
-    startDate: todayIn(profile.timezone, now),
-    createdAt: stamp,
-    updatedAt: stamp,
-    archivedAt: null,
+    title: input.title.trim(),
+    days_of_week: normalizeDays(input.daysOfWeek),
+    reminder_time: input.reminderTime,
   }
 }
 
-export function createHabit(input: HabitInput): HabitResult {
-  const error = validateHabitInput(input)
-  if (error) return { ok: false, error }
-  const state = current()
-  const habit = buildHabit(input, state.profile, new Date())
-  commit({ ...state, habits: [...state.habits, habit] })
+function saved(row: Tables<'user_habits'>): HabitResult {
+  const habit = toHabit(row)
+  apply((state) => ({ ...state, habits: upsert(state.habits, habit) }))
   return { ok: true, habit }
 }
 
-export function updateHabit(id: string, input: HabitInput): HabitResult {
-  const error = validateHabitInput(input)
-  if (error) return { ok: false, error }
-  const state = current()
-  const existing = state.habits.find((h) => h.id === id)
-  if (!existing) return { ok: false, error: 'not_found' }
-  // Completions are untouched: history is immutable (SPECS §7.6). New weekdays apply from today
-  // on; the old ones keep judging every earlier date, so earned streaks and rates don't move.
-  const now = new Date()
-  const edited = clean(input)
-  const habit: Habit = {
-    ...existing,
-    ...edited,
-    earlierSchedules: withScheduleChange(existing.earlierSchedules, {
-      startDate: existing.startDate,
-      oldDays: existing.daysOfWeek,
-      newDays: edited.daysOfWeek,
-      effectiveFrom: todayIn(state.profile.timezone, now),
-    }),
-    updatedAt: now.toISOString(),
+export async function createHabit(input: HabitInput): Promise<HabitResult> {
+  const invalid = validateHabitInput(input)
+  if (invalid) return { ok: false, error: invalid }
+  if (!userId) return { ok: false, error: 'failed' }
+  const { data, error } = await createClient()
+    .from('user_habits')
+    .insert({ ...toColumns(input), user_id: userId, preset_slug: input.presetSlug })
+    .select()
+    .single()
+  return error ? { ok: false, error: 'failed' } : saved(data)
+}
+
+export async function updateHabit(id: string, input: HabitInput): Promise<HabitResult> {
+  const invalid = validateHabitInput(input)
+  if (invalid) return { ok: false, error: invalid }
+  // The trigger records the old weekdays in `earlier_schedules`, so earned streaks don't move.
+  const { data, error } = await createClient()
+    .from('user_habits')
+    .update(toColumns(input))
+    .eq('id', id)
+    .select()
+    .single()
+  return error ? { ok: false, error: 'failed' } : saved(data)
+}
+
+async function setArchived(id: string, archivedAt: string | null): Promise<boolean> {
+  const { data, error } = await createClient()
+    .from('user_habits')
+    .update({ archived_at: archivedAt })
+    .eq('id', id)
+    .select()
+    .single()
+  return error ? false : saved(data).ok
+}
+
+/** The trigger replaces this time with the server's clock. */
+export function archiveHabit(id: string): Promise<boolean> {
+  return setArchived(id, new Date().toISOString())
+}
+
+export function restoreHabit(id: string): Promise<boolean> {
+  return setArchived(id, null)
+}
+
+export async function updateProfile(patch: { timezone?: string; locale?: Locale }): Promise<boolean> {
+  if (view.status !== 'ready' || !userId) return false
+  const before = view.profile
+  const change = (next: Partial<Profile>) =>
+    apply((state) => ({ ...state, profile: { ...state.profile, ...next } }))
+
+  change(patch) // Straight away, so the control doesn't jump back while saving.
+  const { error } = await createClient().from('profiles').update(patch).eq('user_id', userId)
+  if (!error) {
+    change(patch)
+    return true
   }
-  commit({ ...state, habits: state.habits.map((h) => (h.id === id ? habit : h)) })
-  return { ok: true, habit }
-}
-
-function setArchived(id: string, archivedAt: string | null) {
-  const state = current()
-  commit({
-    ...state,
-    habits: state.habits.map((h) =>
-      h.id === id ? { ...h, archivedAt, updatedAt: new Date().toISOString() } : h,
-    ),
+  change({
+    ...(patch.timezone !== undefined && { timezone: before.timezone }),
+    ...(patch.locale !== undefined && { locale: before.locale }),
   })
+  return false
 }
 
-export function archiveHabit(id: string) {
-  setArchived(id, new Date().toISOString())
-}
+/** Onboarding: save the settings, create the chosen habits, and mark it done (SPECS §7.2). */
+export async function finishOnboarding(
+  timezone: string,
+  locale: Locale,
+  inputs: HabitInput[],
+): Promise<boolean> {
+  const uid = userId
+  if (!uid) return false
+  const supabase = createClient()
 
-export function restoreHabit(id: string) {
-  setArchived(id, null)
-}
+  // The timezone goes first: the database dates each new habit's start with it.
+  const settings = await supabase.from('profiles').update({ timezone, locale }).eq('user_id', uid)
+  if (settings.error) return false
 
-export function updateProfile(patch: Partial<Profile>) {
-  const state = current()
-  commit({ ...state, profile: { ...state.profile, ...patch } })
-}
+  if (inputs.length > 0) {
+    const added = await supabase
+      .from('user_habits')
+      .insert(inputs.map((input) => ({ ...toColumns(input), user_id: uid, preset_slug: input.presetSlug })))
+    if (added.error) return false
+  }
 
-/** Onboarding: save the timezone, create the chosen habits, and mark it done (SPECS §7.2). */
-export function finishOnboarding(timezone: string, inputs: HabitInput[]) {
-  const state = current()
-  const profile: Profile = { timezone, onboardingCompleted: true }
-  const now = Date.now()
-  // Distinct `createdAt`s keep the "oldest first" tiebreak stable.
-  const created = inputs.map((input, i) => buildHabit(input, profile, new Date(now + i)))
-  commit({ ...state, profile, habits: [...state.habits, ...created] })
+  const done = await supabase.from('profiles').update({ onboarding_completed: true }).eq('user_id', uid)
+  if (done.error) return false
+  await reload()
+  return true
 }
