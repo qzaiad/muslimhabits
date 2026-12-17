@@ -40,6 +40,14 @@ function createFormat(locale: Locale) {
   const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
   const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
   const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
+  // Umm al-Qura is the tabular Hijri calendar Intl ships; a day computed this
+  // way can differ by one from a local moon-sighting announcement.
+  const hijriLong = new Intl.DateTimeFormat(`${locale}-u-ca-islamic-umalqura`, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
   const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' })
 
   return {
@@ -49,7 +57,7 @@ function createFormat(locale: Locale) {
     date: (date: ISODate) => dateLong.format(utcDate(date)),
     /** "Dec 15, 2026" */
     dateShort: (date: ISODate) => dateShort.format(utcDate(date)),
-    /** "Rajab 8, 1448 AH", in English in every locale. */
+    /** "Rajab 8, 1448 AH" / "8 رجب 1448 هـ" */
     hijri: (date: ISODate) => hijriLong.format(utcDate(date)),
     weekday: (day: number, style: 'long' | 'short' = 'long') =>
       (style === 'long' ? weekdayLong : weekdayShort).format(dateForWeekday(day)),
@@ -66,18 +74,6 @@ function createFormat(locale: Locale) {
       ),
   }
 }
-
-/**
- * Hijri dates are always shown in English with Western digits, whatever the
- * UI language. Umm al-Qura is the tabular calendar Intl ships; a day computed
- * this way can differ by one from a local moon-sighting announcement.
- */
-const hijriLong = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
 
 const cache = new Map<Locale, Format>()
 
