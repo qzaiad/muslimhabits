@@ -46,9 +46,7 @@ function TodayContent({ data }: { data: AppData }) {
         subtitle={
           <>
             <p>{fmt.date(today)}</p>
-            <p className="text-sm">
-              <bdi lang="en">{fmt.hijri(today)}</bdi>
-            </p>
+            <p className="text-sm">{fmt.hijri(today)}</p>
           </>
         }
         action={
