@@ -23,6 +23,7 @@
   "schedule.every.6": "كل سبت",
   "today.title": "اليوم",
   "today.progress": "تم إنجاز {done} من {due}",
+  "today.allDone": "اكتملت جميع عادات اليوم",
   "today.markDone": "تم الإنجاز",
   "today.doneAt": "اكتملت في {time}",
   "today.streak": "سلسلة {count}",
