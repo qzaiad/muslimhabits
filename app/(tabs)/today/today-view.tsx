@@ -43,7 +43,14 @@ function TodayContent({ data }: { data: AppData }) {
     <>
       <PageHeader
         title={t('today.title')}
-        subtitle={fmt.date(today)}
+        subtitle={
+          <>
+            <p>{fmt.date(today)}</p>
+            <p className="text-sm">
+              <bdi lang="en">{fmt.hijri(today)}</bdi>
+            </p>
+          </>
+        }
         action={
           <Link href="/habits/new" className={buttonClass({ size: 'sm' })}>
             <PlusIcon className="size-4" />

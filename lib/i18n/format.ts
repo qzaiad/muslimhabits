@@ -49,6 +49,8 @@ function createFormat(locale: Locale) {
     date: (date: ISODate) => dateLong.format(utcDate(date)),
     /** "Dec 15, 2026" */
     dateShort: (date: ISODate) => dateShort.format(utcDate(date)),
+    /** "Rajab 8, 1448 AH", in English in every locale. */
+    hijri: (date: ISODate) => hijriLong.format(utcDate(date)),
     weekday: (day: number, style: 'long' | 'short' = 'long') =>
       (style === 'long' ? weekdayLong : weekdayShort).format(dateForWeekday(day)),
     list: (items: string[]) => list.format(items),
@@ -64,6 +66,18 @@ function createFormat(locale: Locale) {
       ),
   }
 }
+
+/**
+ * Hijri dates are always shown in English with Western digits, whatever the
+ * UI language. Umm al-Qura is the tabular calendar Intl ships; a day computed
+ * this way can differ by one from a local moon-sighting announcement.
+ */
+const hijriLong = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 
 const cache = new Map<Locale, Format>()
 
