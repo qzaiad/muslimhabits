@@ -81,6 +81,7 @@
   "settings.notifications.enable": "تفعيل الإشعارات",
   "settings.notifications.deniedHelp": "الإشعارات محظورة. يمكنك السماح بها من إعدادات الموقع في المتصفح.",
   "settings.signOut": "تسجيل الخروج",
+  "settings.version": "الإصدار {version}",
   "onboarding.title": "مرحبًا بك في MuslimHabits",
   "onboarding.subtitle": "الإعداد يستغرق دقيقة، ويمكنك تغيير كل شيء لاحقًا.",
   "onboarding.language": "اللغة",

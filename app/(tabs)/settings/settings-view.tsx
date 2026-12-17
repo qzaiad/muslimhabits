@@ -15,9 +15,9 @@ import {
 } from '@/lib/notifications'
 import { signOut, updateProfile, useAppData, type AppData } from '@/lib/store/habit-store'
 
-export function SettingsView() {
+export function SettingsView({ version }: { version: string }) {
   const data = useAppData()
-  return data ? <SettingsContent data={data} /> : <PageSkeleton />
+  return data ? <SettingsContent data={data} version={version} /> : <PageSkeleton />
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -43,7 +43,7 @@ const PERMISSION_STYLE: Record<PermissionState, string> = {
   unsupported: 'bg-surface-2 text-muted',
 }
 
-function SettingsContent({ data }: { data: AppData }) {
+function SettingsContent({ data, version }: { data: AppData; version: string }) {
   const { t } = useI18n()
   const permission = useNotificationPermission()
   const [failed, setFailed] = useNotice<boolean>()
@@ -113,6 +113,8 @@ function SettingsContent({ data }: { data: AppData }) {
           </Button>
         </Card>
       </div>
+
+      <p className="mt-8 text-center text-sm text-muted">{t('settings.version', { version })}</p>
     </>
   )
 }

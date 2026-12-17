@@ -81,6 +81,7 @@
   "settings.notifications.enable": "Enable notifications",
   "settings.notifications.deniedHelp": "Notifications are blocked. Re-enable them in your browser's site settings.",
   "settings.signOut": "Sign out",
+  "settings.version": "Version {version}",
   "onboarding.title": "Welcome to MuslimHabits",
   "onboarding.subtitle": "Set up in a minute. You can change everything later.",
   "onboarding.language": "Language",
