@@ -108,5 +108,17 @@
   "auth.error.passwordRequired": "أدخل كلمة المرور.",
   "auth.error.weakPassword": "اختر كلمة مرور أطول، 6 أحرف على الأقل.",
   "auth.error.rateLimit": "محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.",
-  "auth.error.unknown": "حدث خطأ ما. حاول مرة أخرى."
+  "auth.error.unknown": "حدث خطأ ما. حاول مرة أخرى.",
+  "auth.forgotPassword": "هل نسيت كلمة المرور؟",
+  "auth.forgotTitle": "إعادة تعيين كلمة المرور",
+  "auth.forgotHint": "أدخل بريدك الإلكتروني وسنرسل إليك رابطًا لتعيين كلمة مرور جديدة.",
+  "auth.sendResetLink": "إرسال رابط إعادة التعيين",
+  "auth.resetSent": "إذا كان هناك حساب بهذا البريد الإلكتروني، فقد أرسلنا إليه رابطًا. افتحه في هذا المتصفح.",
+  "auth.backToSignIn": "العودة إلى تسجيل الدخول",
+  "auth.resetTitle": "تعيين كلمة مرور جديدة",
+  "auth.newPassword": "كلمة المرور الجديدة",
+  "auth.savePassword": "حفظ كلمة المرور",
+  "auth.resetInvalid": "انتهت صلاحية هذا الرابط، أو سبق استخدامه، أو فُتح في متصفح آخر.",
+  "auth.requestNewLink": "طلب رابط جديد",
+  "auth.error.samePassword": "اختر كلمة مرور مختلفة عن كلمة المرور الحالية."
 }

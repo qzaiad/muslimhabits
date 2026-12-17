@@ -10,6 +10,7 @@ const ERRORS: Record<string, MessageKey> = {
   email_exists: 'auth.error.emailTaken',
   email_address_invalid: 'auth.error.invalidEmail',
   weak_password: 'auth.error.weakPassword',
+  same_password: 'auth.error.samePassword',
   over_request_rate_limit: 'auth.error.rateLimit',
   over_email_send_rate_limit: 'auth.error.rateLimit',
 }

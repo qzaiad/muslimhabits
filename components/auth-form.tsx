@@ -1,14 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 
-import { Button, PageHeader, fieldClass } from '@/components/ui'
-import { signIn, signUp } from '@/lib/auth'
+import { Button, PageHeader, TextField } from '@/components/ui'
+import { PASSWORD_MIN, signIn, signUp } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
 import { useNotice } from '@/lib/route-state'
-
-const PASSWORD_MIN = 6
 
 export function AuthForm({ mode }: { mode: 'signIn' | 'signUp' }) {
   const { t } = useI18n()
@@ -16,7 +14,6 @@ export function AuthForm({ mode }: { mode: 'signIn' | 'signUp' }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useNotice<MessageKey>()
   const [pending, setPending] = useState(false)
-  const ids = { email: useId(), password: useId(), hint: useId() }
   const registering = mode === 'signUp'
 
   function invalid(): MessageKey | null {
@@ -50,43 +47,34 @@ export function AuthForm({ mode }: { mode: 'signIn' | 'signUp' }) {
 
       {/* `post`, so a submit before the page is interactive can't put the password in the URL. */}
       <form method="post" noValidate onSubmit={submit} className="space-y-4">
-        <div className="space-y-2">
-          <label htmlFor={ids.email} className="block text-sm font-medium">
-            {t('auth.email')}
-          </label>
-          <input
-            id={ids.email}
-            name="email"
-            type="email"
-            autoComplete="email"
-            dir="ltr"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={fieldClass}
-          />
-        </div>
+        <TextField
+          label={t('auth.email')}
+          name="email"
+          type="email"
+          autoComplete="email"
+          dir="ltr"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
 
-        <div className="space-y-2">
-          <label htmlFor={ids.password} className="block text-sm font-medium">
-            {t('auth.password')}
-          </label>
-          <input
-            id={ids.password}
-            name="password"
-            type="password"
-            autoComplete={registering ? 'new-password' : 'current-password'}
-            dir="ltr"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-describedby={registering ? ids.hint : undefined}
-            className={fieldClass}
-          />
-          {registering && (
-            <p id={ids.hint} className="text-sm text-muted">
-              {t('auth.passwordHint')}
-            </p>
-          )}
-        </div>
+        <TextField
+          label={t('auth.password')}
+          hint={registering ? t('auth.passwordHint') : undefined}
+          name="password"
+          type="password"
+          autoComplete={registering ? 'new-password' : 'current-password'}
+          dir="ltr"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+
+        {!registering && (
+          <p className="text-end text-sm">
+            <Link href="/auth/forgot-password" className="font-medium text-primary underline underline-offset-4">
+              {t('auth.forgotPassword')}
+            </Link>
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="text-sm text-danger">

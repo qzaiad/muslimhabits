@@ -108,5 +108,17 @@
   "auth.error.passwordRequired": "Enter your password.",
   "auth.error.weakPassword": "Choose a longer password, at least 6 characters.",
   "auth.error.rateLimit": "Too many attempts. Wait a minute and try again.",
-  "auth.error.unknown": "Something went wrong. Try again."
+  "auth.error.unknown": "Something went wrong. Try again.",
+  "auth.forgotPassword": "Forgot password?",
+  "auth.forgotTitle": "Reset your password",
+  "auth.forgotHint": "Enter your email and we'll send you a link to set a new password.",
+  "auth.sendResetLink": "Send reset link",
+  "auth.resetSent": "If there's an account for that email, we've sent it a link. Open it in this browser.",
+  "auth.backToSignIn": "Back to sign in",
+  "auth.resetTitle": "Set a new password",
+  "auth.newPassword": "New password",
+  "auth.savePassword": "Save password",
+  "auth.resetInvalid": "This link has expired, was already used, or was opened in a different browser.",
+  "auth.requestNewLink": "Request a new link",
+  "auth.error.samePassword": "Choose a password that's different from your current one."
 }

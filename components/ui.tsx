@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 
 // ── Button ─────────────────────────────────────────────────────────────────
 
@@ -41,6 +41,29 @@ export function Button({
 export const fieldClass =
   'min-h-11 w-full rounded-md border bg-surface px-3 text-base text-fg placeholder:text-muted ' +
   'aria-[invalid=true]:border-danger border-border'
+
+/** A labelled input, with an optional hint under it. */
+export function TextField({
+  label,
+  hint,
+  ...input
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const id = useId()
+  const hintId = `${id}-hint`
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
+      </label>
+      <input id={id} aria-describedby={hint ? hintId : undefined} className={fieldClass} {...input} />
+      {hint && (
+        <p id={hintId} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  )
+}
 
 // ── Progress bar ───────────────────────────────────────────────────────────
 

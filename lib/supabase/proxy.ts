@@ -4,8 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
-/** The only pages a signed-out visitor may open. Everything else needs a user. */
-const PUBLIC_PATHS = new Set(["/auth/sign-in", "/auth/sign-up"]);
+// The only pages a signed-out visitor may open are these. Everything else needs a user.
+
+/** A signed-in visitor is sent on to Today. */
+const SIGNED_OUT_PATHS = new Set(["/auth/sign-in", "/auth/sign-up"]);
+
+/** Open either way: the reset link arrives signed out, and using it signs the visitor in. */
+const PASSWORD_RESET_PATHS = new Set(["/auth/forgot-password", "/auth/reset-password"]);
 
 /** Refreshes the Supabase session cookies on each request and gates the private pages. */
 export async function updateSession(request: NextRequest) {
@@ -35,10 +40,12 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const signedIn = Boolean(data?.claims);
-  const isPublic = PUBLIC_PATHS.has(request.nextUrl.pathname);
+  const { pathname } = request.nextUrl;
+  const signedOutOnly = SIGNED_OUT_PATHS.has(pathname);
+  const isPublic = signedOutOnly || PASSWORD_RESET_PATHS.has(pathname);
   let target: string | null = null;
   if (!signedIn && !isPublic) target = "/auth/sign-in";
-  if (signedIn && isPublic) target = "/today";
+  if (signedIn && signedOutOnly) target = "/today";
   if (!target) return response;
 
   const redirect = NextResponse.redirect(new URL(target, request.url));

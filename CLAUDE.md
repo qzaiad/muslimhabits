@@ -31,7 +31,7 @@ Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT
 
 ### Current state
 
-Email/password auth and all data run on Supabase. Not built yet: password reset, the redirect to `/onboarding` (the screen exists and is reachable by URL), reminder timers and the permission-on-save prompt. `/` redirects to `/today`.
+Email/password auth, password reset and all data run on Supabase. Not built yet: the redirect to `/onboarding` (the screen exists and is reachable by URL), reminder timers and the permission-on-save prompt. `/` redirects to `/today`.
 
 - [supabase/migrations/](supabase/migrations/) is the schema: three tables, RLS, the server-owned habit columns (set by triggers), and the functions `complete_habit`, `finish_onboarding` (all of onboarding in one transaction) and `server_now`. After changing it, regenerate [database.types.ts](lib/supabase/database.types.ts) with the Supabase MCP server.
 - [lib/habits/schedule.ts](lib/habits/schedule.ts) is a **pure module with no imports**: the single source for weekday, streak and 30-day-rate logic (SPECS §7.10, §13). Keep it import-free so `node --test` can run it, and change it only together with [schedule.test.ts](lib/habits/schedule.test.ts). Weekdays are 0–6 with 0 = Sunday, dates are `YYYY-MM-DD` strings, and an incomplete "today" never breaks a streak. Editing a habit's weekdays records the old ones in `earlierSchedules`, so each past date is judged under the schedule that applied then (SPECS §14). The database trigger writes that history; `withScheduleChange` is the same rule in TypeScript and no app code calls it.
@@ -56,7 +56,7 @@ Three clients in `lib/supabase/`, each for a different runtime. Use the right on
 
 - [client.ts](lib/supabase/client.ts): `createBrowserClient`, for Client Components.
 - [server.ts](lib/supabase/server.ts): async `createClient()` for Server Components, Actions and Route Handlers. Create one per request. Its `setAll` swallows errors in Server Components because the proxy refreshes the session.
-- [proxy.ts](lib/supabase/proxy.ts): `updateSession`, called from the root [proxy.ts](proxy.ts) on every non-static request to refresh session cookies and redirect signed-out visitors to `/auth/sign-in` (only the `/auth/sign-in` and `/auth/sign-up` pages are public). It calls `auth.getClaims()` right after creating the client, and no code may run between the two.
+- [proxy.ts](lib/supabase/proxy.ts): `updateSession`, called from the root [proxy.ts](proxy.ts) on every non-static request to refresh session cookies and redirect signed-out visitors to `/auth/sign-in` (only the sign-in, sign-up, forgot-password and reset-password pages under `/auth` are public, and the last two stay open to signed-in users). It calls `auth.getClaims()` right after creating the client, and no code may run between the two.
 
 Row Level Security, not the key or the proxy redirect, protects data, because the publishable key is public.
 

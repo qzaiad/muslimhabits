@@ -6,6 +6,7 @@ import { authErrorKey } from './auth-errors.ts'
 test('known codes get their own message', () => {
   assert.equal(authErrorKey('invalid_credentials'), 'auth.error.invalidCredentials')
   assert.equal(authErrorKey('user_already_exists'), 'auth.error.emailTaken')
+  assert.equal(authErrorKey('same_password'), 'auth.error.samePassword')
 })
 
 test('a vague or unknown code does not blame the email address', () => {

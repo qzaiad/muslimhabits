@@ -9,6 +9,7 @@ Update this list when you add, remove or repurpose a component.
 | `Button` | Any button. `variant`: `primary` (default), `secondary`, `ghost`, `danger`. `size`: `md` (default), `sm` | `type` defaults to `"button"`, so pass `type="submit"` in a form. Use `className` for layout only (`w-full`, `shrink-0`) |
 | `buttonClass` | A `<Link>` that should look like a button | |
 | `fieldClass` | Text, email, password and time inputs | Error styling comes from `aria-invalid` |
+| `TextField` | A labelled input with an optional `hint` | Pass `dir="ltr"` for email and password |
 | `ProgressBar` | A thin bar, `value` 0 to 1 | Hidden from screen readers, so always show the number beside it |
 | `Switch` | On/off setting in a form | `label` is the accessible name; pass a translated string |
 | `PageHeader` | The screen's `h1`, with optional `subtitle` and `action` | |
@@ -40,6 +41,8 @@ Update this list when you add, remove or repurpose a component.
 | Component | For |
 | --- | --- |
 | `AuthForm` (`auth-form.tsx`) | Sign in and sign up |
+| `ForgotPasswordForm` (`forgot-password-form.tsx`) | Asks for the email and sends the reset link |
+| `ResetPasswordForm` (`reset-password-form.tsx`) | Sets the new password from the reset link, or says the link failed |
 | `LanguageSwitch` (`language-switch.tsx`) | English / العربية. `onSelect` is where the caller saves the choice to the profile |
 | `TimezoneSelect` (`timezone-select.tsx`) | Native timezone `<select>`. Render it only in the browser |
 | `ConfirmDialog` (`confirm-dialog.tsx`) | Modal confirmation on a native `<dialog>`. The confirm button is always the danger style |
