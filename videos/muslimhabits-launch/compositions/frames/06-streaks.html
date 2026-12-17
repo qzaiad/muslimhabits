@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"></head><body>
+<template>
+<style>
+@font-face{font-family:'GeistApp';src:url('assets/fonts/geist.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'ArabicApp';src:url('assets/fonts/NotoSansArabic-Regular.ttf');font-weight:400 500}
+@font-face{font-family:'ArabicApp';src:url('assets/fonts/NotoSansArabic-Bold.ttf');font-weight:600 800}
+#root{position:absolute;inset:0;font-family:'GeistApp','ArabicApp';color:#1d2a24;font-size:32px;line-height:1.5}
+#root *{margin:0;padding:0;box-sizing:border-box}
+#root .ground{position:absolute;inset:0;background:#f7f4ec}
+#root .abs{position:absolute}
+#root .col{position:absolute;left:120px;width:696px}
+#root .head{position:absolute;left:120px;top:296px;width:696px;font-size:76px;line-height:1.08;font-weight:700;letter-spacing:-0.025em}
+#root .card{background:#fff;border:2px solid #ddd6c5;border-radius:32px;padding:32px;box-shadow:0 2px 4px rgba(29,42,36,.06),0 8px 28px rgba(29,42,36,.05)}
+#root .done{background:#dcefe6;border-color:rgba(31,111,85,.3)}
+#root .row{display:flex;align-items:center;gap:24px}
+#root .btn{display:inline-flex;align-items:center;justify-content:center;gap:16px;background:#1f6f55;color:#fff;border-radius:24px;font-weight:500;white-space:nowrap;flex:none}
+#root .meta{display:flex;align-items:center;gap:20px;font-size:28px;color:#5b675f;margin-top:12px;white-space:nowrap}
+#root .chip{display:inline-flex;align-items:center;gap:8px;background:#f6e9c8;color:#6b4706;border-radius:99px;padding:2px 16px}
+#root .time{display:inline-flex;align-items:center;gap:8px}
+#root .title{font-weight:500;line-height:1.35}
+#root .bar{height:16px;border-radius:99px;background:#efeadc;overflow:hidden}
+#root .bar i{display:block;height:100%;background:#1f6f55;border-radius:99px}
+#root .tabs{position:absolute;left:0;right:0;bottom:0;height:200px;display:flex;background:#fff;border-top:2px solid #ddd6c5;padding-bottom:64px}
+#root .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:24px;color:#5b675f}
+#root .tabs div.on{color:#1f6f55}
+#root .day{position:absolute;width:84px;border-radius:24px;background:#fff;border:2px solid #ddd6c5;text-align:center;font-size:28px;color:#5b675f}
+#root .fri{background:#f6e9c8;border:4px solid #6b4706;color:#6b4706;font-weight:700}
+#root .fast{background:#1f6f55;border-color:#1f6f55;color:#fff;font-weight:700}
+</style>
+<div id="root" data-composition-id="f06-streaks" data-width="1080" data-height="1920">
+<div class="ground"></div>
+<div id="w-06-streaks" class="w" style="position:absolute;inset:0">
+<div class="head" style=""><span class="wd" style="display:inline-block">Days</span> <span class="wd" style="display:inline-block">off</span> <span class="wd" style="display:inline-block">don’t</span><br><span class="wd" style="display:inline-block">break</span> <span class="wd" style="display:inline-block">your</span> <span class="wd" style="display:inline-block">streak</span></div><div class="col k1" style="top:520px"><div class="card"><div class="title">Read Surah Al-Kahf</div><div style="display:flex;gap:24px;margin-top:24px"><div style="flex:1;background:#efeadc;border-radius:24px;padding:20px 24px"><div style="font-size:28px;color:#5b675f">Current streak</div><div style="display:flex;align-items:center;gap:12px;font-size:48px;font-weight:600"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#6b4706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span style="position:relative;display:inline-block;min-width:32px" data-layout-allow-overlap><span class="n1" style="position:relative;opacity:1">1</span><span class="n2" style="position:absolute;left:0;top:0;opacity:0">2</span><span class="n3" style="position:absolute;left:0;top:0;opacity:0">3</span><span class="n4" style="position:absolute;left:0;top:0;opacity:0">4</span></span></div></div><div style="flex:1;background:#efeadc;border-radius:24px;padding:20px 24px"><div style="font-size:28px;color:#5b675f">Longest streak</div><div style="display:flex;align-items:center;gap:12px;font-size:48px;font-weight:600"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#6b4706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>4</div></div></div></div></div><div class="abs fri t0" style="left:120px;top:840px;width:162px;height:148px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M20 6 9 17l-5-5"/></svg><span style="font-size:28px">Nov 27</span></div><div class="abs fri t1" style="left:298px;top:840px;width:162px;height:148px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M20 6 9 17l-5-5"/></svg><span style="font-size:28px">Dec 4</span></div><div class="abs fri t2" style="left:476px;top:840px;width:162px;height:148px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M20 6 9 17l-5-5"/></svg><span style="font-size:28px">Dec 11</span></div><div class="abs fri t3" style="left:654px;top:840px;width:162px;height:148px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M20 6 9 17l-5-5"/></svg><span style="font-size:28px">Dec 18</span></div><div class="col k2" style="top:1032px"><div class="card"><div class="title">Fast Monday &amp; Thursday</div><div style="display:flex;gap:24px;margin-top:24px"><div style="flex:1;background:#efeadc;border-radius:24px;padding:20px 24px"><div style="font-size:28px;color:#5b675f">Current streak</div><div style="display:flex;align-items:center;gap:12px;font-size:48px;font-weight:600"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#6b4706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>6</div></div><div style="flex:1;background:#efeadc;border-radius:24px;padding:20px 24px"><div style="font-size:28px;color:#5b675f">Longest streak</div><div style="display:flex;align-items:center;gap:12px;font-size:48px;font-weight:600"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#6b4706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>11</div></div></div></div></div><div class="tabs" data-layout-ignore><div class=""><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18m-12 6 2 2 4-4"/></svg><span>Today</span></div><div class=""><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Habits</span></div><div class="on"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></svg><span>Stats</span></div><div class=""><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg><span>Settings</span></div></div>
+</div>
+</div>
+<script>(function(){
+const tl = gsap.timeline({ paused: true });
+const q = (sel) => document.querySelectorAll(sel === '.w' ? '#w-06-streaks' : sel[0] === '#' ? sel : '#w-06-streaks ' + sel);
+tl.fromTo(q('.wd'),{opacity:0,filter:'blur(8px)'},{opacity:1,filter:'blur(0px)',duration:.16,stagger:.067,ease:'power2.out'},0);
+
+tl.fromTo(q('.k1'),{opacity:0,y:50},{opacity:1,y:0,duration:.45,ease:'power4.out'},.05);
+[.6,.95,1.3,1.65].forEach((t,i)=>{
+  tl.fromTo(q('.t'+i),{opacity:0,scale:.6},{opacity:1,scale:1,duration:.3,ease:'back.out(1.5)'},t);
+  if(i){tl.set(q('.n'+i),{opacity:0},t);tl.set(q('.n'+(i+1)),{opacity:1},t);}});
+tl.fromTo(q('.k2'),{opacity:0,y:50},{opacity:1,y:0,duration:.45,ease:'power4.out'},2.3);
+tl.to(q('.w'),{scaleX:0,transformOrigin:'540px 50%',duration:.3,ease:'power2.in'},3.66);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["f06-streaks"] = tl;
+})();</script>
+</template>
+</body></html>

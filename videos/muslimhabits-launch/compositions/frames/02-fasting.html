@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"></head><body>
+<template>
+<style>
+@font-face{font-family:'GeistApp';src:url('assets/fonts/geist.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'ArabicApp';src:url('assets/fonts/NotoSansArabic-Regular.ttf');font-weight:400 500}
+@font-face{font-family:'ArabicApp';src:url('assets/fonts/NotoSansArabic-Bold.ttf');font-weight:600 800}
+#root{position:absolute;inset:0;font-family:'GeistApp','ArabicApp';color:#1d2a24;font-size:32px;line-height:1.5}
+#root *{margin:0;padding:0;box-sizing:border-box}
+#root .ground{position:absolute;inset:0;background:#f7f4ec}
+#root .abs{position:absolute}
+#root .col{position:absolute;left:120px;width:696px}
+#root .head{position:absolute;left:120px;top:296px;width:696px;font-size:76px;line-height:1.08;font-weight:700;letter-spacing:-0.025em}
+#root .card{background:#fff;border:2px solid #ddd6c5;border-radius:32px;padding:32px;box-shadow:0 2px 4px rgba(29,42,36,.06),0 8px 28px rgba(29,42,36,.05)}
+#root .done{background:#dcefe6;border-color:rgba(31,111,85,.3)}
+#root .row{display:flex;align-items:center;gap:24px}
+#root .btn{display:inline-flex;align-items:center;justify-content:center;gap:16px;background:#1f6f55;color:#fff;border-radius:24px;font-weight:500;white-space:nowrap;flex:none}
+#root .meta{display:flex;align-items:center;gap:20px;font-size:28px;color:#5b675f;margin-top:12px;white-space:nowrap}
+#root .chip{display:inline-flex;align-items:center;gap:8px;background:#f6e9c8;color:#6b4706;border-radius:99px;padding:2px 16px}
+#root .time{display:inline-flex;align-items:center;gap:8px}
+#root .title{font-weight:500;line-height:1.35}
+#root .bar{height:16px;border-radius:99px;background:#efeadc;overflow:hidden}
+#root .bar i{display:block;height:100%;background:#1f6f55;border-radius:99px}
+#root .tabs{position:absolute;left:0;right:0;bottom:0;height:200px;display:flex;background:#fff;border-top:2px solid #ddd6c5;padding-bottom:64px}
+#root .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:24px;color:#5b675f}
+#root .tabs div.on{color:#1f6f55}
+#root .day{position:absolute;width:84px;border-radius:24px;background:#fff;border:2px solid #ddd6c5;text-align:center;font-size:28px;color:#5b675f}
+#root .fri{background:#f6e9c8;border:4px solid #6b4706;color:#6b4706;font-weight:700}
+#root .fast{background:#1f6f55;border-color:#1f6f55;color:#fff;font-weight:700}
+</style>
+<div id="root" data-composition-id="f02-fasting" data-width="1080" data-height="1920">
+<div class="ground"></div>
+<div id="w-02-fasting" class="w" style="position:absolute;inset:0">
+<div class="head" style="font-size:96px;"><span class="wd" style="display:inline-block">So</span> <span class="wd" style="display:inline-block">are</span> <span class="wd" style="display:inline-block">Monday</span><br><span class="wd" style="display:inline-block">and</span> <span class="wd" style="display:inline-block">Thursday</span></div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:120px;top:700px;height:440px;padding-top:24px;">Sun</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:222px;top:700px;height:440px;padding-top:24px;">Mon</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day fast lit lit1" style="left:222px;top:700px;height:440px;padding-top:24px;">Mon</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:324px;top:700px;height:440px;padding-top:24px;">Tue</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:426px;top:700px;height:440px;padding-top:24px;">Wed</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:528px;top:700px;height:440px;padding-top:24px;">Thu</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day fast lit lit4" style="left:528px;top:700px;height:440px;padding-top:24px;">Thu</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:630px;top:700px;height:440px;padding-top:24px;">Fri</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day fri lit lit5" style="left:630px;top:700px;height:440px;padding-top:24px;">Fri</div><div data-layout-allow-overlap data-layout-allow-occlusion class="day base" style="left:732px;top:700px;height:440px;padding-top:24px;">Sat</div><div class="abs f1" style="left:152px;width:224px;top:1164px;text-align:center;font-weight:600;font-size:36px;color:#1f6f55">Fasting</div><div class="abs f4" style="left:458px;width:224px;top:1164px;text-align:center;font-weight:600;font-size:36px;color:#1f6f55">Fasting</div><div class="abs kahf" style="left:560px;width:224px;top:1164px;text-align:center;font-weight:600;font-size:36px;color:#6b4706">Al-Kahf</div>
+</div>
+</div>
+<script>(function(){
+const tl = gsap.timeline({ paused: true });
+const q = (sel) => document.querySelectorAll(sel === '.w' ? '#w-02-fasting' : sel[0] === '#' ? sel : '#w-02-fasting ' + sel);
+tl.fromTo(q('.wd'),{opacity:0,filter:'blur(8px)'},{opacity:1,filter:'blur(0px)',duration:.16,stagger:.067,ease:'power2.out'},0);
+
+tl.to(q('.kahf'),{y:52,duration:.35,ease:'power2.inOut'},.15);
+tl.fromTo(q('.lit1'),{opacity:0,scale:.94},{opacity:1,scale:1,duration:.3,ease:'back.out(1.6)'},.5);
+tl.fromTo(q('.f1'),{opacity:0,y:20},{opacity:1,y:0,duration:.3,ease:'power3.out'},.6);
+tl.fromTo(q('.lit4'),{opacity:0,scale:.94},{opacity:1,scale:1,duration:.3,ease:'back.out(1.6)'},1.0);
+tl.fromTo(q('.f4'),{opacity:0,y:20},{opacity:1,y:0,duration:.3,ease:'power3.out'},1.1);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["f02-fasting"] = tl;
+})();</script>
+</template>
+</body></html>
