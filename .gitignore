@@ -43,3 +43,6 @@ next-env.d.ts
 
 # video tool cache (machine-local)
 .hyperframes/
+
+# course author's reference project (its own git repo)
+/final-by-author/
