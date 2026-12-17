@@ -23,6 +23,7 @@
   "schedule.every.6": "Saturdays",
   "today.title": "Today",
   "today.progress": "{done} of {due} done",
+  "today.allDone": "All done for today",
   "today.markDone": "Mark done",
   "today.doneAt": "Done at {time}",
   "today.streak": "Streak {count}",

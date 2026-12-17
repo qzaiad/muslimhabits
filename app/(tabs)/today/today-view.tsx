@@ -63,6 +63,7 @@ function TodayContent({ data }: { data: AppData }) {
             {t('today.progress', { done: fmt.number(doneCount), due: fmt.number(due.length) })}
           </p>
           <ProgressBar value={doneCount / due.length} />
+          {doneCount === due.length && <p className="mt-2 text-sm text-muted">{t('today.allDone')}</p>}
         </section>
       )}
 
